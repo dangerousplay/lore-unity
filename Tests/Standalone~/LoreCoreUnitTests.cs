@@ -162,5 +162,132 @@ namespace Lore.Unity.Tests
             Assert.All(graph.Edges, e => Assert.Equal(2, e.ToRow));
             Assert.Contains(graph.Edges, e => e.IsBranchOrMerge);
         }
+
+        [Fact]
+        public void CommitGraphLayout_HandlesTwoParentMergeCommit()
+        {
+            var merged = new[]
+            {
+                new LoreRevisionInfo
+                {
+                    Signature = "rev-merge",
+                    ParentSignature = "rev-main",
+                    SecondParentSignature = "rev-feat",
+                    Branch = "main",
+                    Message = "Merge winter-look into main"
+                },
+                new LoreRevisionInfo { Signature = "rev-feat", ParentSignature = "rev-base", Branch = "winter-look", Message = "Winter hair" },
+                new LoreRevisionInfo { Signature = "rev-main", ParentSignature = "rev-base", Branch = "main", Message = "Main outfit" },
+                new LoreRevisionInfo { Signature = "rev-base", ParentSignature = null, Branch = "main", Message = "Base avatar" }
+            };
+
+            var graph = LoreCommitGraphLayout.Build(merged);
+            Assert.Equal(4, graph.Nodes.Count);
+            Assert.Equal(4, graph.Edges.Count);
+            Assert.Contains(graph.Edges, e => e.FromRow == 0 && e.IsMergeEdge);
+            Assert.Contains(graph.Edges, e => e.FromRow == 0 && !e.IsMergeEdge);
+            Assert.All(graph.Edges, e => Assert.True(e.FromRow < e.ToRow));
+        }
+
+        [Fact]
+        public void CommitGraphLayout_MergeBranchHistories_DeduplicatesAndAttachesBadges()
+        {
+            var branches = new[]
+            {
+                new LoreBranchInfo { Name = "main", LatestRevision = "rev-main", IsCurrent = false },
+                new LoreBranchInfo { Name = "winter-look", LatestRevision = "rev-winter", IsCurrent = true },
+                new LoreBranchInfo { Name = "cyber-wings", LatestRevision = "rev-cyber", IsCurrent = false }
+            };
+
+            var histories = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IReadOnlyList<LoreRevisionInfo>>
+            {
+                ["main"] = new[]
+                {
+                    new LoreRevisionInfo { Signature = "rev-main", ParentSignature = "rev-base", RevisionNumber = 2, TimestampUnixMs = 2000, Message = "Main update" },
+                    new LoreRevisionInfo { Signature = "rev-base", ParentSignature = null, RevisionNumber = 1, TimestampUnixMs = 1000, Message = "Base avatar" }
+                },
+                ["winter-look"] = new[]
+                {
+                    new LoreRevisionInfo { Signature = "rev-winter", ParentSignature = "rev-base", RevisionNumber = 3, TimestampUnixMs = 3000, Message = "Winter hair" },
+                    new LoreRevisionInfo { Signature = "rev-base", ParentSignature = null, RevisionNumber = 1, TimestampUnixMs = 1000, Message = "Base avatar" }
+                },
+                ["cyber-wings"] = new[]
+                {
+                    new LoreRevisionInfo { Signature = "rev-cyber", ParentSignature = "rev-base", RevisionNumber = 4, TimestampUnixMs = 4000, Message = "Neon wings" },
+                    new LoreRevisionInfo { Signature = "rev-base", ParentSignature = null, RevisionNumber = 1, TimestampUnixMs = 1000, Message = "Base avatar" }
+                }
+            };
+
+            var merged = LoreCommitGraphLayout.MergeBranchHistories(branches, histories);
+            Assert.Equal(4, merged.Count);
+            Assert.Equal("rev-base", merged[merged.Count - 1].Signature);
+
+            var winterNode = merged.Find(r => r.Signature == "rev-winter");
+            Assert.NotNull(winterNode);
+            Assert.Single(winterNode!.BranchRefs);
+            Assert.True(winterNode.BranchRefs[0].IsCurrent);
+            Assert.Equal("winter-look", winterNode.BranchRefs[0].Name);
+
+            var graph = LoreCommitGraphLayout.Build(merged);
+            Assert.Equal(4, graph.Nodes.Count);
+            Assert.Equal(3, graph.Edges.Count);
+            Assert.All(graph.Edges, e => Assert.True(e.FromRow < e.ToRow));
+        }
+
+        [Fact]
+        public void SideBySideDiffBuilder_PairsModifiedLinesAndComputesIntralineSpans()
+        {
+            const string raw =
+                "@@ -1,4 +1,5 @@\n" +
+                "-color: pastel-pink\n" +
+                "+color: electric-cyan\n" +
+                " rimLight: true\n" +
+                "-old-a\n" +
+                "-old-b\n" +
+                "+new-a\n" +
+                " end\n";
+
+            var parsed = LoreDiffParser.ParseUnifiedDiff("Assets/Materials/Hair.mat", raw);
+            var doc = LoreSideBySideDiffBuilder.Build(parsed);
+
+            Assert.Equal(1, doc.HunkCount);
+            Assert.Equal(2, doc.ModifiedCount);
+            Assert.Equal(1, doc.RemovedCount);
+            Assert.Equal(0, doc.AddedCount);
+            Assert.Equal(2, doc.ChangeBlockStartRows.Count);
+
+            var modRow = doc.Rows[1];
+            Assert.Equal(LoreSideBySideRowKind.Modified, modRow.Kind);
+            Assert.True(modRow.LeftHighlight.HasSpan);
+            Assert.True(modRow.RightHighlight.HasSpan);
+            Assert.Equal("pastel-pink", modRow.LeftText.Substring(modRow.LeftHighlight.Start, modRow.LeftHighlight.Length));
+            Assert.Equal("electric-cyan", modRow.RightText.Substring(modRow.RightHighlight.Start, modRow.RightHighlight.Length));
+
+            // Unequal run leaves unmatched removed line with blank right side
+            var unmatchedRow = doc.Rows[4];
+            Assert.Equal(LoreSideBySideRowKind.Removed, unmatchedRow.Kind);
+            Assert.Equal("old-b", unmatchedRow.LeftText);
+            Assert.Equal(string.Empty, unmatchedRow.RightText);
+        }
+
+        [Fact]
+        public void SideBySideDiffBuilder_IgnoreWhitespace_CollapsesWhitespaceOnlyChanges()
+        {
+            const string raw =
+                "@@ -1,2 +1,2 @@\n" +
+                "-color:   white\n" +
+                "+color: white\n" +
+                " keep: true\n";
+
+            var parsed = LoreDiffParser.ParseUnifiedDiff("Assets/Materials/Hair.mat", raw);
+            var strictDoc = LoreSideBySideDiffBuilder.Build(parsed, ignoreWhitespace: false);
+            Assert.Equal(1, strictDoc.ModifiedCount);
+            Assert.Single(strictDoc.ChangeBlockStartRows);
+
+            var ignoredDoc = LoreSideBySideDiffBuilder.Build(parsed, ignoreWhitespace: true);
+            Assert.Equal(0, ignoredDoc.ModifiedCount);
+            Assert.Empty(ignoredDoc.ChangeBlockStartRows);
+            Assert.Equal(LoreSideBySideRowKind.Unchanged, ignoredDoc.Rows[1].Kind);
+        }
     }
 }

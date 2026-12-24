@@ -1,0 +1,120 @@
+---
+title: Repository Setup & Remotes
+description: How to initialize or create a new Lore repository (offline or remote), clone an existing one, and view or update the remote URL.
+---
+
+## 1. Initializing / Creating a New Repository
+
+Unlike Git, Lore uses **`lore repository create`** (there is no `git init` equivalent). Running it initializes a `.lore/` directory inside your project root with `.lore/config.toml` and local storage metadata.
+
+### Offline / Local-Only Repository (No Server Required)
+
+Use `--offline` (or `--local`) to initialize a local repository right inside your Unity project root without connecting to a server:
+
+```bash
+# Run from your Unity project root (uses the folder name by default)
+lore --offline repository create
+
+# Or specify an explicit repository name and commit identity
+lore --offline repository create my-vrchat-avatar --identity "Artist <artist@example.com>"
+```
+
+An offline repository starts with `remote_url = ""` in `.lore/config.toml`. You can add a remote URL later when you are ready to push.
+
+### Create a Repository Connected to a Remote Lore Server
+
+Pass a server URL to create the repository on your remote Lore server and initialize the local working tree in one step:
+
+```bash
+lore repository create lore://127.0.0.1:41337/my-vrchat-avatar \
+  --identity "Artist <artist@example.com>" \
+  --description "VRChat avatar project"
+```
+
+- **`lores://`** validates the server&apos;s TLS certificate (the default if you omit a scheme).
+- **`lore://`** accepts any certificate over QUIC — useful for local development or LAN servers.
+
+### Clone an Existing Remote Repository
+
+If the repository already exists on a Lore server:
+
+```bash
+lore clone lore://127.0.0.1:41337/my-vrchat-avatar ./my-vrchat-avatar
+```
+
+### Programmatic Creation from C# (`com.lore.unity` FFI)
+
+If you want to initialize an offline Lore repository from Unity Editor tooling or tests without invoking the CLI, `LoreNativeClient` exposes `lore_repository_create` directly via `lorelib`:
+
+```csharp
+using var client = new LoreNativeClient(offline: true);
+var result = await client.CreateRepositoryAsync(projectRoot, "VRChat avatar workspace");
+```
+
+## 2. First-Time Unity Setup (`.loreignore` & First Checkpoint)
+
+1. Place a `.loreignore` file at your repository root so Unity&apos;s generated folders stay out of status scans and checkpoints:
+
+```text
+Library/
+Temp/
+Logs/
+Obj/
+Build/
+Builds/
+UserSettings/
+```
+
+2. Open **`Window → Lore VCS (VRChat)`**. If `.lore/` lives in a parent folder rather than the Unity project root, set **Repo Path Override** in the **Settings / Agent** tab.
+3. Click **Scan**, stage your assets, enter a checkpoint message, and click **Save Checkpoint**.
+
+## 3. How to See (and Change) the Remote URL
+
+### Option A — Lore CLI (`lore repository config get`)
+
+```bash
+lore repository config get remote_url
+```
+
+You can also inspect your configured commit identity with:
+
+```bash
+lore repository config get identity
+```
+
+### Option B — Inspect `.lore/config.toml` Directly (No CLI Needed)
+
+Every Lore working tree stores its remote URL and identity in `.lore/config.toml`:
+
+```powershell
+# Windows (PowerShell)
+Select-String -Path ".lore\config.toml" -Pattern "remote_url"
+```
+
+```bash
+# Linux / macOS
+grep remote_url .lore/config.toml
+```
+
+Example `.lore/config.toml`:
+
+```toml
+remote_url = "lore://127.0.0.1:41337/my-vrchat-avatar"
+identity = "Artist <artist@example.com>"
+
+[store]
+max_capacity = 2000000
+eviction_delay = 30
+max_size = 10737418240
+compaction_delay = 50
+```
+
+An offline repository starts with `remote_url = ""`. To connect it to a server later, update `remote_url` in `.lore/config.toml` before clicking **Upload (Push)** inside Unity.
+
+### Option C — Full Repository Metadata (`lore repository info`)
+
+```bash
+lore repository info
+```
+
+Prints repository metadata including the remote URL, repository ID, name, and default branch. This requires a configured remote — for offline repositories without a remote URL, use **`lore repository config get remote_url`** or inspect `.lore/config.toml` directly.

@@ -8,75 +8,87 @@ using UnityEngine;
 namespace Lore.Unity.Editor
 {
     /// <summary>
-    /// Artist-friendly commit visualizer showing commit metadata, summary badges,
-    /// searchable/filterable list of changed files with asset-type tags, Ping in Project,
-    /// and side-by-side inline diff preview.
+    /// IntelliJ-style Commit Details &amp; Changed Files pane shown in the bottom-left of the History tab:
+    /// - Compact commit summary card (title, author, date, Copy Hash, Preview Avatar at Commit)
+    /// - Searchable/filterable list of changed files with IntelliJ status colors &amp; asset-type tags
+    /// - Ping in Project (@) and Asset History (H) actions
     /// </summary>
     public sealed class LoreCommitInspectorView
     {
         private enum FileFilter { All, Added, Modified, Deleted, Binary }
+
+        private static readonly Color AddedColor = new Color32(0x57, 0xB8, 0x6D, 0xFF);
+        private static readonly Color ModifiedColor = new Color32(0x6C, 0xB2, 0xF7, 0xFF);
+        private static readonly Color DeletedColor = new Color32(0x8A, 0x90, 0x9E, 0xFF);
+        private static readonly Color ConflictedColor = new Color32(0xE0, 0x6C, 0x75, 0xFF);
+        private static readonly Color SelectedRowBg = new Color32(0x2E, 0x43, 0x6E, 0xFF);
 
         private string _searchQuery = string.Empty;
         private FileFilter _filter = FileFilter.All;
         private string _selectedFilePath = string.Empty;
         private Vector2 _filesScroll;
 
-        public void Draw(
+        public void SetSelectedFile(string path)
+        {
+            _selectedFilePath = path ?? string.Empty;
+        }
+
+        public void DrawFilesPane(
             LoreRevisionInfo? revision,
-            LoreDiffResult? activeDiff,
-            ref Vector2 diffScroll,
-            string externalDiffToolPath,
             Action<string, string?, string?> onSelectFileDiff,
             Action<string> onShowAssetHistory,
             Action<LoreRevisionInfo>? onPreviewAvatarAtCommit = null)
         {
             if (revision == null)
             {
-                EditorGUILayout.HelpBox("Select a commit / checkpoint on the left to inspect its changed files and diff.", MessageType.Info);
+                EditorGUILayout.HelpBox("Select a commit in the graph above to inspect its changed files and diff.", MessageType.Info);
                 return;
             }
 
             DrawCommitHeaderCard(revision, onPreviewAvatarAtCommit);
             DrawFilterToolbar(revision.ChangedFiles);
 
-            EditorGUILayout.BeginHorizontal();
-            // Left pane: filtered commit file list
-            EditorGUILayout.BeginVertical(GUILayout.Width(310));
-            _filesScroll = EditorGUILayout.BeginScrollView(_filesScroll);
+            _filesScroll = EditorGUILayout.BeginScrollView(_filesScroll, GUILayout.ExpandHeight(true));
             var shownCount = 0;
 
-            foreach (var file in revision.ChangedFiles)
+            for (var i = 0; i < revision.ChangedFiles.Count; i++)
             {
+                var file = revision.ChangedFiles[i];
                 if (!MatchesFilter(file)) continue;
                 shownCount++;
 
-                var isSelected = string.Equals(_selectedFilePath, file.Path, StringComparison.Ordinal);
-                var prevBg = GUI.backgroundColor;
-                if (isSelected)
+                var isSelected = string.Equals(_selectedFilePath, file.Path, StringComparison.OrdinalIgnoreCase);
+                var rowRect = EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+                if (isSelected && Event.current.type == EventType.Repaint)
                 {
-                    GUI.backgroundColor = new Color(0.35f, 0.55f, 0.85f, 1f);
+                    EditorGUI.DrawRect(rowRect, SelectedRowBg);
                 }
-
-                EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
-                GUI.backgroundColor = prevBg;
 
                 var typeTag = GetAssetTypeTag(file.Path);
                 var changeBadge = GetChangeBadge(file.ChangeKind);
                 var fileName = Path.GetFileName(file.Path);
                 var label = $"{changeBadge} {typeTag} {fileName}";
 
-                if (GUILayout.Button(new GUIContent(label, file.Path), EditorStyles.label, GUILayout.ExpandWidth(true)))
+                var labelStyle = new GUIStyle(EditorStyles.label)
+                {
+                    fontSize = 11,
+                    clipping = TextClipping.Clip,
+                    wordWrap = false
+                };
+                labelStyle.normal.textColor = GetStatusColor(file.ChangeKind);
+
+                if (GUILayout.Button(new GUIContent(label, file.Path), labelStyle, GUILayout.ExpandWidth(true)))
                 {
                     _selectedFilePath = file.Path;
                     onSelectFileDiff(file.Path, revision.ParentSignature, revision.Signature);
                 }
 
-                if (GUILayout.Button(new GUIContent("◎", "Show in Project window"), EditorStyles.miniButton, GUILayout.Width(24)))
+                if (GUILayout.Button(new GUIContent("◎", "Show in Project window"), EditorStyles.miniButton, GUILayout.Width(22)))
                 {
                     PingProjectAsset(file.Path);
                 }
 
-                if (GUILayout.Button(new GUIContent("H", "Show full asset history"), EditorStyles.miniButton, GUILayout.Width(22)))
+                if (GUILayout.Button(new GUIContent("H", "Show full asset history"), EditorStyles.miniButton, GUILayout.Width(20)))
                 {
                     onShowAssetHistory(file.Path);
                 }
@@ -93,14 +105,8 @@ namespace Lore.Unity.Editor
             {
                 EditorGUILayout.HelpBox("No files in this commit match the current filter.", MessageType.Info);
             }
-            EditorGUILayout.EndScrollView();
-            EditorGUILayout.EndVertical();
 
-            // Right pane: diff preview
-            EditorGUILayout.BeginVertical();
-            LoreDiffView.Draw(activeDiff, ref diffScroll, externalDiffToolPath);
-            EditorGUILayout.EndVertical();
-            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.EndScrollView();
         }
 
         private static void DrawCommitHeaderCard(LoreRevisionInfo revision, Action<LoreRevisionInfo>? onPreviewAvatarAtCommit)
@@ -108,54 +114,53 @@ namespace Lore.Unity.Editor
             var added = 0;
             var edited = 0;
             var deleted = 0;
-            foreach (var f in revision.ChangedFiles)
+            for (var i = 0; i < revision.ChangedFiles.Count; i++)
             {
-                if (f.ChangeKind == LoreFileChangeKind.Added) added++;
-                else if (f.ChangeKind == LoreFileChangeKind.Deleted) deleted++;
+                var k = revision.ChangedFiles[i].ChangeKind;
+                if (k == LoreFileChangeKind.Added) added++;
+                else if (k == LoreFileChangeKind.Deleted) deleted++;
                 else edited++;
             }
 
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.BeginHorizontal();
             var title = string.IsNullOrWhiteSpace(revision.Message) ? "(no checkpoint message)" : revision.Message;
-            GUILayout.Label(title, EditorStyles.boldLabel);
-            GUILayout.FlexibleSpace();
+            var titleStyle = new GUIStyle(EditorStyles.boldLabel) { wordWrap = true };
+            GUILayout.Label(title, titleStyle);
+
+            var authorText = string.IsNullOrEmpty(revision.Author) ? "Local" : revision.Author;
+            var timeText = string.IsNullOrEmpty(revision.Timestamp) ? "-" : revision.Timestamp;
+            GUILayout.Label($"{authorText}  •  {timeText}", EditorStyles.miniLabel);
+            GUILayout.Label($"{revision.ChangedFiles.Count} file(s):  +{added} New   ~{edited} Edit   -{deleted} Del", EditorStyles.miniBoldLabel);
+
+            EditorGUILayout.BeginHorizontal();
             if (onPreviewAvatarAtCommit != null)
             {
                 var prevBg = GUI.backgroundColor;
                 GUI.backgroundColor = new Color(0.25f, 0.62f, 0.95f, 1f);
-                if (GUILayout.Button("Preview Avatar at Commit", EditorStyles.miniButton, GUILayout.Width(165)))
+                if (GUILayout.Button("Preview Avatar at Commit", EditorStyles.miniButton))
                 {
                     onPreviewAvatarAtCommit(revision);
                 }
                 GUI.backgroundColor = prevBg;
             }
-            if (GUILayout.Button($"Copy {revision.ShortSignature}", EditorStyles.miniButton, GUILayout.Width(115)))
+            if (GUILayout.Button($"Copy {revision.ShortSignature}", EditorStyles.miniButton, GUILayout.Width(104)))
             {
                 EditorGUIUtility.systemCopyBuffer = revision.Signature;
             }
             EditorGUILayout.EndHorizontal();
 
-            EditorGUILayout.BeginHorizontal();
-            var authorText = string.IsNullOrEmpty(revision.Author) ? "Unknown author" : revision.Author;
-            var timeText = string.IsNullOrEmpty(revision.Timestamp) ? "-" : revision.Timestamp;
-            GUILayout.Label($"By {authorText}  •  {timeText}", EditorStyles.miniLabel);
-            GUILayout.FlexibleSpace();
-            GUILayout.Label($"{revision.ChangedFiles.Count} file(s):  +{added} New   ~{edited} Edit   -{deleted} Del", EditorStyles.miniBoldLabel);
-            EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
         }
 
         private void DrawFilterToolbar(IReadOnlyList<LoreStatusEntry> files)
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
-            _searchQuery = GUILayout.TextField(_searchQuery, EditorStyles.toolbarSearchField, GUILayout.Width(180));
-            if (GUILayout.Toggle(_filter == FileFilter.All, $"All ({files.Count})", EditorStyles.toolbarButton)) _filter = FileFilter.All;
-            if (GUILayout.Toggle(_filter == FileFilter.Added, "New", EditorStyles.toolbarButton)) _filter = FileFilter.Added;
-            if (GUILayout.Toggle(_filter == FileFilter.Modified, "Edit", EditorStyles.toolbarButton)) _filter = FileFilter.Modified;
-            if (GUILayout.Toggle(_filter == FileFilter.Deleted, "Del", EditorStyles.toolbarButton)) _filter = FileFilter.Deleted;
-            if (GUILayout.Toggle(_filter == FileFilter.Binary, "Binary", EditorStyles.toolbarButton)) _filter = FileFilter.Binary;
-            GUILayout.FlexibleSpace();
+            _searchQuery = GUILayout.TextField(_searchQuery, EditorStyles.toolbarSearchField, GUILayout.ExpandWidth(true));
+            if (GUILayout.Toggle(_filter == FileFilter.All, $"All ({files.Count})", EditorStyles.toolbarButton, GUILayout.Width(48))) _filter = FileFilter.All;
+            if (GUILayout.Toggle(_filter == FileFilter.Added, "+", EditorStyles.toolbarButton, GUILayout.Width(22))) _filter = FileFilter.Added;
+            if (GUILayout.Toggle(_filter == FileFilter.Modified, "~", EditorStyles.toolbarButton, GUILayout.Width(22))) _filter = FileFilter.Modified;
+            if (GUILayout.Toggle(_filter == FileFilter.Deleted, "−", EditorStyles.toolbarButton, GUILayout.Width(22))) _filter = FileFilter.Deleted;
+            if (GUILayout.Toggle(_filter == FileFilter.Binary, "Bin", EditorStyles.toolbarButton, GUILayout.Width(30))) _filter = FileFilter.Binary;
             EditorGUILayout.EndHorizontal();
         }
 
@@ -176,6 +181,14 @@ namespace Lore.Unity.Editor
                 _ => true
             };
         }
+
+        private static Color GetStatusColor(LoreFileChangeKind kind) => kind switch
+        {
+            LoreFileChangeKind.Added => AddedColor,
+            LoreFileChangeKind.Deleted => DeletedColor,
+            LoreFileChangeKind.Conflicted => ConflictedColor,
+            _ => ModifiedColor
+        };
 
         private static string GetChangeBadge(LoreFileChangeKind kind) => kind switch
         {

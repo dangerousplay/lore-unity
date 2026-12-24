@@ -16,8 +16,8 @@ Epic Games&apos; `LoreVcs` NuGet SDK targets `net9.0` / `net10.0`, which cannot 
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Standalone (.NET 8) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **54 / 54 passed** |
+| Standalone (.NET 8) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **64 / 64 passed** |
 | Unity 2022.3.22f1 EditMode | `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode` | **6 / 6 passed** (`exit code 0`) |
 | Companion MCP Server | `dotnet build tools/Lore.Unity.McpServer~/Lore.Unity.McpServer.csproj` | **0 errors** |
 
-Standalone tests include JSON **DDT suites** (`Fixtures/*.json`), `LoreShelfService` edge cases, concurrency/exception recovery in `BranchSwitchOrchestrator`, `LoreProgressTracker` timing & bounds, and a **live loopback HTTP MCP exploratory test** backed by real `lorelib.dll` `0.15.0`.
+Standalone tests include JSON **DDT suites** (`Fixtures/*.json`), `LoreCommitGraphLayout` multi-branch/merge topology, `LoreSideBySideDiffBuilder` intraline diff coverage, `LoreShelfService` edge cases, concurrency/exception recovery in `BranchSwitchOrchestrator`, `LoreProgressTracker` timing & bounds, and a **live loopback HTTP MCP exploratory test** backed by real `lorelib.dll` `0.15.0`.

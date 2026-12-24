@@ -8,16 +8,21 @@ description: Native Lore VCS integration for Unity 2022.3.22f1 (VRChat) on Windo
 ## Highlights
 
 - **Artist-First UI (`Window → Lore VCS (VRChat)`):** Plain-language controls (**Changes**, **History**, **Asset History**, **Branches**, **Settings / Agent**).
-- **Pre-Commit & Revision Diffs:** Colorized unified text diffs with `+added / -removed` line counters and clean binary asset cards for textures, meshes, and `.unitypackage` files.
+- **Commit Graph & 3-Pane History:** Smooth cubic Bézier branch/merge rails, emerald `HEAD → branch` & slate-blue ref pills, `Author | Date | Hash` columns, live search & branch filter, and draggable horizontal splitter.
+- **Side-by-Side & Unified Diff Viewer:** Intraline word/token highlights, `↑ / ↓` change navigation (`Change k/N`), `Ignore WS` toggle, clickable overview minimap, and before/after binary previews for textures, meshes, and `.unitypackage` files.
 - **Uncommitted Changes & WIP Shelves:** Keep edits in place, shelve them safely outside `Assets/` (`UserSettings/LoreShelves/`), and re-apply on any branch.
 - **Branch Switching + VRChat Avatar Reload:** Locks assembly reload, switches branches via native FFI, persists pending reload across domain reloads (`SessionState`), and reloads the pinned/active `VRCAvatarDescriptor` prefab instance.
 - **Live Progress Feedback:** Progress bar with **Start Time**, **End Time**, **Elapsed Duration**, and collapsible activity history.
 - **AI-Agent & MCP Ready:** Opt-in loopback HTTP bridge inside Unity plus an official **`ModelContextProtocol` `2.5.0`** companion stdio server.
 
+New to Lore? Start with [Repository Setup & Remotes](/docs/repository-setup) to initialize a repository (offline or remote) and view or update its remote URL.
+
 ## Inside Unity 2022.3.22f1
 
+### Commit Graph & 3-Pane History
+
+![Lore VCS Commit Graph and Side-by-Side Diff inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
+
+### Changes & Side-by-Side Diff View
+
 ![Changes and Diff view inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
-
-### Commit Inspector (History Tab)
-
-![Commit Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)

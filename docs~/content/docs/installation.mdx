@@ -30,11 +30,28 @@ Installs `liblorelib.so` into `Plugins/Linux/x86_64/`.
 - **Via VCC:** Add `vpm.json` as a custom repository listing for `com.lore.unity`.
 - **JSON dependency:** `com.unity.nuget.newtonsoft-json` `3.2.1` is declared automatically in `package.json`.
 
-## 3. Open the Window
+## 3. Initialize or Connect a Lore Repository
+
+Unlike Git, Lore initializes repositories with `lore repository create` (creating `.lore/` and `.lore/config.toml`):
+
+```bash
+# Offline / local-only repository (no server needed)
+lore --offline repository create
+
+# Or connect a new repository to a remote Lore server
+lore repository create lore://127.0.0.1:41337/my-vrchat-avatar
+
+# Check the configured remote URL at any time
+lore repository config get remote_url
+```
+
+See [Repository Setup & Remotes](/docs/repository-setup) for cloning, `.lore/config.toml` editing, `lore repository info`, and programmatic C# initialization via `LoreNativeClient`.
+
+## 4. Open the Window
 
 Go to **`Window → Lore VCS (VRChat)`**, or press **`Window → Lore VCS → Quick Switch Branch...`** for the compact branch switcher.
 
-## 4. Recommended `.loreignore` for Unity
+## 5. Recommended `.loreignore` for Unity
 
 Add Unity&apos;s generated folders to `.loreignore` at your repository root so status scans stay fast and clean:
 

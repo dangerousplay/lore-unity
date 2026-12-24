@@ -22,9 +22,16 @@ namespace Lore.Unity.Editor
         private LoreShelfService? _shelfService;
         private readonly LoreProgressTracker _progress = new LoreProgressTracker(15);
         private readonly LoreCommitInspectorView _commitInspector = new LoreCommitInspectorView();
+        private readonly LoreCommitGraphView _commitGraphView = new LoreCommitGraphView();
+        private readonly LoreDiffView _changesDiffView = new LoreDiffView();
+        private readonly LoreDiffView _historyDiffView = new LoreDiffView();
+        private readonly LoreDiffView _assetDiffView = new LoreDiffView();
         private bool _showActivityLog;
-        private bool _showCommitGraph = true;
         private LoreCommitGraph _commitGraph = new LoreCommitGraph();
+        private IReadOnlyList<LoreRevisionInfo> _mergedHistory = Array.Empty<LoreRevisionInfo>();
+        private float _historySplitRatio = 0.44f;
+        private bool _isDraggingHistorySplitter;
+        private string _historyBranchFilter = string.Empty;
 
         private LoreStatusResult? _status;
         private IReadOnlyList<LoreRevisionInfo> _history = Array.Empty<LoreRevisionInfo>();
@@ -43,7 +50,6 @@ namespace Lore.Unity.Editor
         private bool _showAdvancedSwitch;
 
         private Vector2 _listScroll;
-        private Vector2 _diffScroll;
         private Vector2 _historyScroll;
 
         [MenuItem("Window/Lore VCS (VRChat)")]
@@ -327,70 +333,66 @@ namespace Lore.Unity.Editor
             }
             EditorGUILayout.EndVertical();
 
-            // Right: diff preview
-            EditorGUILayout.BeginVertical();
-            LoreDiffView.Draw(_selectedDiff, ref _diffScroll, LoreEditorSettings.Current.externalDiffToolPath);
+            // Right: IntelliJ-style diff preview
+            EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            _changesDiffView.Draw(_selectedDiff, LoreEditorSettings.Current.externalDiffToolPath);
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
         }
 
         private void DrawHistoryTab()
         {
-            EditorGUILayout.BeginHorizontal();
-            // Left: commit graph or compact timeline list
-            EditorGUILayout.BeginVertical(GUILayout.Width(290));
-            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
-            if (GUILayout.Toggle(_showCommitGraph, "Graph", EditorStyles.toolbarButton)) _showCommitGraph = true;
-            if (GUILayout.Toggle(!_showCommitGraph, "List", EditorStyles.toolbarButton)) _showCommitGraph = false;
-            GUILayout.FlexibleSpace();
-            EditorGUILayout.EndHorizontal();
+            var availableHeight = Mathf.Max(300f, position.height - 170f);
+            var topHeight = Mathf.Clamp(availableHeight * _historySplitRatio, 150f, availableHeight - 150f);
 
-            if (_showCommitGraph)
-            {
-                LoreCommitGraphView.Draw(
-                    _commitGraph,
-                    _selectedRevision?.Signature,
-                    ref _historyScroll,
-                    rev => LoadRevisionInfoAsync(rev.Signature));
-            }
-            else
-            {
-                _historyScroll = EditorGUILayout.BeginScrollView(_historyScroll);
-                if (_history.Count == 0)
+            // Top pane: full-width IntelliJ Commit Graph & Log table
+            _commitGraphView.Draw(
+                _commitGraph,
+                _branches,
+                _status?.Revision,
+                _selectedRevision?.Signature,
+                topHeight,
+                rev => LoadRevisionInfoAsync(rev.Signature),
+                RefreshHistoryAsync,
+                branchScope =>
                 {
-                    EditorGUILayout.HelpBox("No checkpoints found on this branch yet.", MessageType.Info);
-                }
-                else
-                {
-                    foreach (var rev in _history)
-                    {
-                        var isSelected = _selectedRevision != null &&
-                                         string.Equals(_selectedRevision.Signature, rev.Signature, StringComparison.Ordinal);
-                        var prevBg = GUI.backgroundColor;
-                        if (isSelected)
-                        {
-                            GUI.backgroundColor = new Color(0.35f, 0.55f, 0.85f, 1f);
-                        }
+                    _historyBranchFilter = branchScope;
+                    RefreshHistoryAsync();
+                });
 
-                        var title = string.IsNullOrEmpty(rev.Message) ? "(no message)" : rev.Message;
-                        if (GUILayout.Button($"{rev.ShortSignature}  {title}", EditorStyles.miniButton))
-                        {
-                            LoadRevisionInfoAsync(rev.Signature);
-                        }
-                        GUI.backgroundColor = prevBg;
-                    }
-                }
-                EditorGUILayout.EndScrollView();
+            // Horizontal draggable splitter
+            var splitterRect = GUILayoutUtility.GetRect(0, 5f, GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Repaint)
+            {
+                EditorGUI.DrawRect(splitterRect, new Color32(0x18, 0x19, 0x1C, 0xFF));
+                EditorGUI.DrawRect(new Rect(splitterRect.x + splitterRect.width * 0.5f - 18f, splitterRect.y + 2f, 36f, 1f), new Color32(0x60, 0x64, 0x70, 0xFF));
             }
-            EditorGUILayout.EndVertical();
+            EditorGUIUtility.AddCursorRect(splitterRect, MouseCursor.ResizeVertical);
 
-            // Right: full commit inspector (metadata, file filter/search, diff preview)
-            EditorGUILayout.BeginVertical();
-            _commitInspector.Draw(
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && splitterRect.Contains(e.mousePosition))
+            {
+                _isDraggingHistorySplitter = true;
+                e.Use();
+            }
+            else if (e.type == EventType.MouseDrag && _isDraggingHistorySplitter)
+            {
+                _historySplitRatio = Mathf.Clamp(_historySplitRatio + e.delta.y / Mathf.Max(1f, availableHeight), 0.22f, 0.72f);
+                Repaint();
+                e.Use();
+            }
+            else if (e.type == EventType.MouseUp && _isDraggingHistorySplitter)
+            {
+                _isDraggingHistorySplitter = false;
+                e.Use();
+            }
+
+            // Bottom pane: Commit Files (left) | IntelliJ Side-by-Side Diff Viewer (right)
+            EditorGUILayout.BeginHorizontal(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+
+            EditorGUILayout.BeginVertical(GUILayout.Width(330), GUILayout.ExpandHeight(true));
+            _commitInspector.DrawFilesPane(
                 _selectedRevision,
-                _selectedDiff,
-                ref _diffScroll,
-                LoreEditorSettings.Current.externalDiffToolPath,
                 LoadDiffAsync,
                 path =>
                 {
@@ -400,6 +402,11 @@ namespace Lore.Unity.Editor
                 },
                 PreviewAvatarAtCommitAsync);
             EditorGUILayout.EndVertical();
+
+            EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            _historyDiffView.Draw(_selectedDiff, LoreEditorSettings.Current.externalDiffToolPath);
+            EditorGUILayout.EndVertical();
+
             EditorGUILayout.EndHorizontal();
         }
 
@@ -434,8 +441,8 @@ namespace Lore.Unity.Editor
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
 
-            EditorGUILayout.BeginVertical();
-            LoreDiffView.Draw(_selectedDiff, ref _diffScroll, LoreEditorSettings.Current.externalDiffToolPath);
+            EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
+            _assetDiffView.Draw(_selectedDiff, LoreEditorSettings.Current.externalDiffToolPath);
             EditorGUILayout.EndVertical();
             EditorGUILayout.EndHorizontal();
         }
@@ -539,8 +546,46 @@ namespace Lore.Unity.Editor
             try
             {
                 var repo = LoreEditorSettings.ResolveRepositoryRoot();
-                _history = await _client.GetHistoryAsync(repo, _status?.Branch, 50);
-                _commitGraph = LoreCommitGraphLayout.Build(_history);
+                if (_branches.Count == 0)
+                {
+                    _branches = await _client.ListBranchesAsync(repo);
+                }
+
+                if (string.IsNullOrEmpty(_historyBranchFilter) && _branches.Count > 0)
+                {
+                    var historiesByBranch = new Dictionary<string, IReadOnlyList<LoreRevisionInfo>>(StringComparer.OrdinalIgnoreCase);
+                    for (var i = 0; i < _branches.Count; i++)
+                    {
+                        var b = _branches[i];
+                        var list = await _client.GetHistoryAsync(repo, b.Name, 50);
+                        historiesByBranch[b.Name] = list;
+                    }
+
+                    _mergedHistory = LoreCommitGraphLayout.MergeBranchHistories(_branches, historiesByBranch);
+                    _history = _mergedHistory;
+                }
+                else
+                {
+                    var branch = string.IsNullOrEmpty(_historyBranchFilter) ? _status?.Branch : _historyBranchFilter;
+                    var single = await _client.GetHistoryAsync(repo, branch, 50);
+                    var dict = new Dictionary<string, IReadOnlyList<LoreRevisionInfo>>(StringComparer.OrdinalIgnoreCase);
+                    if (!string.IsNullOrEmpty(branch))
+                    {
+                        dict[branch!] = single;
+                    }
+                    var matchingBranches = _branches.Where(b => string.Equals(b.Name, branch, StringComparison.OrdinalIgnoreCase)).ToList();
+                    _mergedHistory = matchingBranches.Count > 0
+                        ? LoreCommitGraphLayout.MergeBranchHistories(matchingBranches, dict)
+                        : single;
+                    _history = _mergedHistory;
+                }
+
+                _commitGraph = LoreCommitGraphLayout.Build(_mergedHistory);
+
+                if (_selectedRevision == null && _mergedHistory.Count > 0)
+                {
+                    LoadRevisionInfoAsync(_mergedHistory[0].Signature);
+                }
             }
             finally
             {
@@ -619,7 +664,34 @@ namespace Lore.Unity.Editor
         {
             if (_client == null) return;
             var repo = LoreEditorSettings.ResolveRepositoryRoot();
-            _selectedRevision = await _client.GetRevisionInfoAsync(repo, revision, includeDelta: true);
+            var info = await _client.GetRevisionInfoAsync(repo, revision, includeDelta: true);
+            if (info != null)
+            {
+                // Preserve branch refs and branch name from merged history row.
+                for (var i = 0; i < _mergedHistory.Count; i++)
+                {
+                    var m = _mergedHistory[i];
+                    if (string.Equals(m.Signature, info.Signature, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (string.IsNullOrEmpty(info.Branch)) info.Branch = m.Branch;
+                        if (info.BranchRefs.Count == 0 && m.BranchRefs.Count > 0) info.BranchRefs = new List<LoreBranchRef>(m.BranchRefs);
+                        if (string.IsNullOrEmpty(info.Message)) info.Message = m.Message;
+                        if (string.IsNullOrEmpty(info.Author)) info.Author = m.Author;
+                        if (string.IsNullOrEmpty(info.Timestamp)) info.Timestamp = m.Timestamp;
+                        break;
+                    }
+                }
+            }
+
+            _selectedRevision = info;
+
+            if (_selectedRevision != null && _selectedRevision.ChangedFiles.Count > 0)
+            {
+                var firstFile = _selectedRevision.ChangedFiles[0].Path;
+                _commitInspector.SetSelectedFile(firstFile);
+                LoadDiffAsync(firstFile, _selectedRevision.ParentSignature, _selectedRevision.Signature);
+            }
+
             Repaint();
         }
 

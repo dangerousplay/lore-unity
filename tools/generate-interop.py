@@ -191,7 +191,7 @@ namespace Lore.Unity.Interop
         Hash = 4,
         Numeric = 5,
         String = 6,
-        Bytes = 7,
+        Binary = 255,
     }}
 
     [StructLayout(LayoutKind.Sequential)]

@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "installation",
+    "repository-setup",
     "artist-workflows",
     "visual-history",
     "mcp-and-agents",

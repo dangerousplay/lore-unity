@@ -37,16 +37,26 @@ namespace Lore.Unity
         public string? ErrorMessage { get; set; }
     }
 
+    public sealed class LoreBranchRef
+    {
+        public string Name { get; set; } = string.Empty;
+        public bool IsCurrent { get; set; }
+    }
+
     public sealed class LoreRevisionInfo
     {
         public string Signature { get; set; } = string.Empty;
         public string ShortSignature =>
             Signature.Length > 8 ? Signature.Substring(0, 8) : Signature;
+        public ulong RevisionNumber { get; set; }
         public string? ParentSignature { get; set; }
+        public string? SecondParentSignature { get; set; }
         public string Branch { get; set; } = string.Empty;
         public string Author { get; set; } = string.Empty;
         public string Timestamp { get; set; } = string.Empty;
+        public long? TimestampUnixMs { get; set; }
         public string Message { get; set; } = string.Empty;
+        public List<LoreBranchRef> BranchRefs { get; set; } = new List<LoreBranchRef>();
         public List<LoreStatusEntry> ChangedFiles { get; set; } = new List<LoreStatusEntry>();
     }
 

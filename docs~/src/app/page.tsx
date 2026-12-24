@@ -10,9 +10,9 @@ export default function HomePage() {
         Lore VCS for Unity &amp; VRChat
       </h1>
       <p className="mb-8 max-w-2xl text-lg text-fd-muted-foreground">
-        Native P/Invoke FFI integration with Epic Games&apos; Lore version control — built for VRChat
-        3D artists and AI agents (MCP) with live reload assist, WIP shelves, commit inspection,
-        asset history, and one-click branch switching with avatar reload.
+        Native P/Invoke FFI integration with Epic Games&apos; Lore version control — featuring an
+        visual multi-branch commit graph, side-by-side intraline diff, live reload assist,
+        WIP shelves, asset history, and one-click branch switching with VRChat avatar reload.
       </p>
       <div className="flex flex-wrap items-center justify-center gap-4">
         <Link
@@ -27,13 +27,50 @@ export default function HomePage() {
         >
           Quick Start (Win &amp; Linux)
         </Link>
+        <Link
+          href="/docs/repository-setup"
+          className="rounded-md border px-5 py-2.5 text-sm font-medium hover:bg-fd-accent"
+        >
+          Init Repo &amp; Remotes
+        </Link>
       </div>
-      <div className="mt-14 w-full max-w-4xl overflow-hidden rounded-xl border shadow-lg">
+      <div className="mt-14 w-full max-w-5xl overflow-hidden rounded-xl border shadow-lg text-left">
+        <div className="border-b bg-fd-card px-4 py-2 text-xs font-medium text-fd-muted-foreground">
+          Lore VCS Multi-Branch Commit Graph &amp; Side-by-Side Diff · Unity 2022.3.22f1
+        </div>
         <img
-          src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/changes-tab.png`}
-          alt="Lore VCS Changes and Diff view running inside Unity 2022.3.22f1"
+          src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/history-commit-inspector.png`}
+          alt="Lore VCS multi-branch commit graph and side-by-side diff running inside Unity 2022.3.22f1"
           className="w-full"
         />
+      </div>
+      <div className="mt-8 grid w-full max-w-5xl grid-cols-1 gap-6 text-left sm:grid-cols-2">
+        <Link
+          href="/docs/artist-workflows"
+          className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary"
+        >
+          <img
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/changes-tab.png`}
+            alt="Pre-commit side-by-side diff and WIP shelves inside Unity 2022.3.22f1"
+            className="w-full border-b"
+          />
+          <div className="px-4 py-3 text-sm font-medium group-hover:text-fd-primary">
+            Pre-Commit Side-by-Side Diff &amp; WIP Shelves →
+          </div>
+        </Link>
+        <Link
+          href="/docs/visual-history"
+          className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary"
+        >
+          <img
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/branches-tab.png`}
+            alt="One-click branch switching and VRChat avatar reload inside Unity 2022.3.22f1"
+            className="w-full border-b"
+          />
+          <div className="px-4 py-3 text-sm font-medium group-hover:text-fd-primary">
+            One-Click Branch Switch &amp; VRChat Avatar Reload →
+          </div>
+        </Link>
       </div>
     </main>
   );

@@ -1,17 +1,39 @@
 ---
-title: Commit Graph, Binary Previews & Avatar Time-Travel
-description: Visualize branch history, compare images and Unity binaries before/after, and preview your VRChat avatar on any commit.
+title: Commit Graph, Side-by-Side Diff & Avatar Time-Travel
+description: Lore VCS multi-branch commit graph, side-by-side diff viewer with intraline highlights, before/after binary previews, and avatar preview on any commit.
 ---
 
-## Commit Graph (`History → Graph`)
+## Lore VCS Commit Graph & 3-Pane History
 
-The **History** tab opens on the interactive **Commit Graph** by default (with a **`Graph` | `List`** toggle in the toolbar).
+The **History** tab uses a **3-pane layout** with a draggable horizontal splitter:
 
-- **Colored branch lanes:** Parallel looks (`main`, `winter-look`, feature branches) render on distinct lanes with angled merge/fork connectors via `LoreCommitGraphLayout` + `LoreCommitGraphView`.
-- **Click to inspect:** Selecting any node loads the commit&apos;s metadata, summary counts (`+New  ~Edit  -Del`), searchable/filterable changed files, and inline diff preview.
-- **Asset shortcuts:** Jump straight to any file in Unity&apos;s Project window (`◎`) or open its full modification history (`H`).
+- **Top pane — Multi-Branch Commit Graph & Log Table:**
+  - Filter toolbar with live search (message, hash, author, or branch pill), **`All Branches`** scope dropdown, refresh button, and `N commits · M branches` summary.
+  - Columns: **`Graph & Message` | `Author` | `Date` | `Hash`**.
+  - **8-color smooth cubic Bézier curves** for branch forks and merges, dark-cutout nodes, glowing **`HEAD`** outer ring, and hollow rings for 2-parent merge commits.
+  - **Inline rounded branch/ref pills:** emerald **`HEAD → branch`** for the active branch and slate-blue pills for other branches (`main`, `cyber-wings`).
+  - Keyboard **Up / Down** navigation and click-to-inspect.
+- **Bottom-left — Commit Details & Changed Files:**
+  - Checkpoint message, author, formatted local timestamp, summary counts (`+New ~Edit -Del`), blue **`Preview Avatar at Commit`** button, and **`Copy <shortHash>`**.
+  - Searchable/filterable file list (`All | + | ~ | − | Bin`) with color-coded file statuses (emerald Added, sky-blue Modified, muted gray Deleted, coral Conflicted), **`◎` Show in Project**, and **`H` Asset History**.
+  - Directory-only delta entries are filtered out automatically so artists only see real files.
+- **Bottom-right — Side-by-Side Diff Viewer:**
+  - Auto-loads the first changed file when you select a commit.
 
-![Commit Graph and Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
+![Lore VCS 3-pane Commit Graph and Side-by-Side Diff inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
+
+## Side-by-Side & Unified Diff Viewer
+
+Both **Changes** and **History** share the stateful Lore VCS `LoreDiffView`:
+
+- **Segmented toggle:** **`Side-by-Side`** (default) or **`Unified`**.
+- **Change navigation:** **`↑` / `↓`** jump buttons with **`Change k/N`** counter pill.
+- **`Ignore WS`** toggle collapses whitespace-only edits into unchanged lines.
+- **Exact intraline highlights:** Highlights only the changed tokens inside paired modified lines (e.g., `pastel-pink` → `electric-cyan` or `obsidian` → `snow-slate`).
+- **Clickable overview minimap:** Far-right proportional tick strip jumps straight to any change block.
+- **Colored stats summary:** `+N`, `−M`, `~K`.
+
+![Side-by-Side Diff with intraline highlights on Changes tab inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
 
 ## Before / After Image & Binary Preview
 

@@ -78,6 +78,11 @@ namespace Lore.Unity.Tests
                 // 8. History contains our commit
                 var history = await client.GetHistoryAsync(tempRepo, mainBranch, limit: 10);
                 Assert.NotEmpty(history);
+                var headInfo = await client.GetRevisionInfoAsync(tempRepo, history[0].Signature, includeDelta: true);
+                Assert.NotNull(headInfo);
+                Assert.True(headInfo!.RevisionNumber > 0, $"Expected RevisionNumber > 0, got {headInfo.RevisionNumber}");
+                Assert.NotEmpty(headInfo.ChangedFiles);
+                Assert.All(headInfo.ChangedFiles, f => Assert.Contains(".", Path.GetFileName(f.Path)));
 
                 // 9. Asset modification history via lore_file_history native P/Invoke
                 var fileHistory = await client.GetFileHistoryAsync(tempRepo, "Assets/Materials/Hair.mat", mainBranch, limit: 10);

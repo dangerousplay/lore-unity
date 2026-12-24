@@ -396,10 +396,13 @@ namespace Lore.Unity
                         {
                             var entry = Marshal.PtrToStructure<LoreRevisionHistoryEntryEventData>(payload);
                             var parent = entry.Parent0.ToHexString();
+                            var parent1 = entry.Parent1.ToHexString();
                             current = new LoreRevisionInfo
                             {
                                 Signature = entry.Revision.ToHexString(),
+                                RevisionNumber = entry.RevisionNumber,
                                 ParentSignature = string.IsNullOrEmpty(parent) ? null : parent,
+                                SecondParentSignature = string.IsNullOrEmpty(parent1) ? null : parent1,
                                 Branch = branch ?? string.Empty
                             };
                             list.Add(current);
@@ -407,14 +410,7 @@ namespace Lore.Unity
                         else if (tag == LoreEventTag.METADATA && current != null)
                         {
                             var md = Marshal.PtrToStructure<LoreMetadataEventData>(payload);
-                            var key = md.Key.ToManagedString();
-                            if (md.Value.Type == LoreMetadataType.String)
-                            {
-                                var val = new LoreString { Ptr = md.Value.Ptr, Length = md.Value.Length }.ToManagedString();
-                                if (key == "message" || key == "description") current.Message = val;
-                                else if (key == "author" || key == "user") current.Author = val;
-                                else if (key == "timestamp" || key == "date") current.Timestamp = val;
-                            }
+                            ApplyMetadata(current, md);
                         }
                     });
 
@@ -457,15 +453,19 @@ namespace Lore.Unity
                         {
                             var ev = Marshal.PtrToStructure<LoreRevisionInfoEventData>(payload);
                             var parent = ev.Parent0.ToHexString();
+                            var parent1 = ev.Parent1.ToHexString();
                             info = new LoreRevisionInfo
                             {
                                 Signature = ev.Revision.ToHexString(),
-                                ParentSignature = string.IsNullOrEmpty(parent) ? null : parent
+                                RevisionNumber = ev.RevisionNumber,
+                                ParentSignature = string.IsNullOrEmpty(parent) ? null : parent,
+                                SecondParentSignature = string.IsNullOrEmpty(parent1) ? null : parent1
                             };
                         }
                         else if (tag == LoreEventTag.REVISION_INFO_DELTA && info != null)
                         {
                             var d = Marshal.PtrToStructure<LoreRevisionInfoDeltaEventData>(payload);
+                            if (d.FlagFile == 0) return;
                             var fromPath = d.FromPath.ToManagedString();
                             info.ChangedFiles.Add(new LoreStatusEntry
                             {
@@ -477,14 +477,7 @@ namespace Lore.Unity
                         else if (tag == LoreEventTag.METADATA && info != null)
                         {
                             var md = Marshal.PtrToStructure<LoreMetadataEventData>(payload);
-                            var key = md.Key.ToManagedString();
-                            if (md.Value.Type == LoreMetadataType.String)
-                            {
-                                var val = new LoreString { Ptr = md.Value.Ptr, Length = md.Value.Length }.ToManagedString();
-                                if (key == "message" || key == "description") info.Message = val;
-                                else if (key == "author" || key == "user") info.Author = val;
-                                else if (key == "timestamp" || key == "date") info.Timestamp = val;
-                            }
+                            ApplyMetadata(info, md);
                         }
                         else if (tag == LoreEventTag.COMPLETE)
                         {
@@ -863,6 +856,57 @@ namespace Lore.Unity
             finally
             {
                 gcHandle.Free();
+            }
+        }
+
+        private static void ApplyMetadata(LoreRevisionInfo target, LoreMetadataEventData md)
+        {
+            var rawKey = md.Key.ToManagedString();
+            if (string.IsNullOrEmpty(rawKey)) return;
+
+            var key = rawKey.ToLowerInvariant();
+            if (key.StartsWith("lore.", StringComparison.Ordinal))
+            {
+                key = key.Substring(5);
+            }
+
+            if (md.Value.Type == LoreMetadataType.String)
+            {
+                var val = new LoreString { Ptr = md.Value.Ptr, Length = md.Value.Length }.ToManagedString();
+                if (key == "message" || key == "description")
+                {
+                    target.Message = val;
+                }
+                else if (key == "author" || key == "user" || key == "identity" || key == "creator")
+                {
+                    target.Author = val;
+                }
+                else if (key == "timestamp" || key == "date" || key == "created")
+                {
+                    target.Timestamp = val;
+                    if (DateTimeOffset.TryParse(val, out var dto))
+                    {
+                        target.TimestampUnixMs = dto.ToUnixTimeMilliseconds();
+                        target.Timestamp = dto.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+                    }
+                }
+            }
+            else if (md.Value.Type == LoreMetadataType.Numeric)
+            {
+                var raw = unchecked((ulong)md.Value.Ptr.ToInt64());
+                if (key == "timestamp" || key == "date" || key == "created")
+                {
+                    var ms = raw < 10_000_000_000UL ? raw * 1000UL : raw;
+                    try
+                    {
+                        target.TimestampUnixMs = (long)ms;
+                        target.Timestamp = DateTimeOffset.FromUnixTimeMilliseconds((long)ms).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+                    }
+                    catch
+                    {
+                        target.Timestamp = raw.ToString();
+                    }
+                }
             }
         }
 

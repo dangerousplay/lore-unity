@@ -7,8 +7,8 @@ description: Daily VRChat avatar workflows — diffs, WIP shelves, quick branch 
 
 Open the **Changes** tab to inspect modified, new, deleted, or conflicted assets before creating a checkpoint.
 
-- Click any file to preview its colorized unified diff (`+N  -M  (K hunk)`).
-- Binary assets (`.png`, `.fbx`, `.unitypackage`, etc.) show a clean summary card instead of raw bytes.
+- Click any file to inspect its **Side-by-Side** or **Unified** diff with intraline highlights (`+N −M ~K`), `↑ / ↓` change navigation (`Change k/N`), `Ignore WS` toggle, and a clickable overview minimap.
+- Binary assets (`.png`, `.fbx`, `.unitypackage`, etc.) show before/after visual previews (`Texture2D` / `AssetPreview`) alongside file metadata instead of raw bytes.
 - Use **Save Checkpoint** (commit), **Save & Upload** (commit + push), or the toolbar **Upload (Push)** button.
 
 ![Changes tab inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
@@ -33,7 +33,7 @@ Use the top-bar branch dropdown, the **Branches** tab, or **`Window → Lore VCS
 
 ## Commit Inspector & Asset Modification History
 
-- **History tab:** Select any checkpoint to inspect message, author, timestamp, copy its hash, search/filter files (`All` / `New` / `Edit` / `Del` / `Binary`), ping assets in Unity&apos;s Project window (`◎`), jump to full history (`H`), and preview the exact diff.
+- **History tab:** Explore the multi-branch **Commit Graph** (`Graph & Message | Author | Date | Hash`) with live search and branch filtering, then select any checkpoint to inspect its message, author, timestamp, copy its hash, search/filter changed files (`All` / `New` / `Edit` / `Del` / `Binary`), ping assets in Unity&apos;s Project window (`◎`), jump to full history (`H`), and review the side-by-side diff.
 - **Right-click context menu:** In Unity&apos;s Project window, right-click any asset → **`Lore VCS → Show Asset History`** or **`Preview Uncommitted Changes`**.
 
 ![Commit Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
