@@ -86,5 +86,12 @@ namespace Lore.Unity
             string? branch = null,
             bool fastForwardMerge = false,
             CancellationToken cancellationToken = default);
+
+        Task<LoreOperationResult> ExportFileAtRevisionAsync(
+            string repositoryPath,
+            string relativePath,
+            string? revision,
+            string outputFilePath,
+            CancellationToken cancellationToken = default);
     }
 }

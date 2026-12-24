@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Lore.Unity.Editor
 {
     /// <summary>
-    /// IntelliJ IDEA Darcula-style diff viewer featuring:
+    /// Lore VCS diff viewer featuring:
     /// - Side-by-Side (default) and Unified view toggle
     /// - Prev/Next change navigation with Change k/N counter
     /// - Ignore Whitespace toggle &amp; colored +N -M ~K stats
@@ -25,7 +25,7 @@ namespace Lore.Unity.Editor
         private const float MinimapWidth = 10f;
         private const float PaneHeaderHeight = 20f;
 
-        // JetBrains Darcula palette
+        // Dark studio palette
         private static readonly Color EditorBg = new Color32(0x1E, 0x1F, 0x22, 0xFF);
         private static readonly Color GutterBg = new Color32(0x26, 0x28, 0x2E, 0xFF);
         private static readonly Color CenterBg = new Color32(0x23, 0x25, 0x2A, 0xFF);
@@ -85,7 +85,7 @@ namespace Lore.Unity.Editor
 
             EnsureDocumentCached(diff);
 
-            // 1. IntelliJ Diff Toolbar
+            // 1. Diff Toolbar
             DrawToolbar(diff, externalDiffToolPath);
 
             if (diff.IsBinary)

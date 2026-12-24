@@ -76,6 +76,7 @@ def main() -> int:
         "LORE_EVENT_BRANCH_SWITCH_END",
         "LORE_EVENT_FILE_DIFF",
         "LORE_EVENT_FILE_HISTORY",
+        "LORE_EVENT_FILE_WRITE",
         "LORE_EVENT_REPOSITORY_STATUS_REVISION",
         "LORE_EVENT_REPOSITORY_STATUS_FILE",
         "LORE_EVENT_REPOSITORY_STATUS_COUNT",
@@ -107,6 +108,7 @@ def main() -> int:
         "lore_file_reset",
         "lore_file_diff",
         "lore_file_history",
+        "lore_file_write",
         "lore_revision_commit",
         "lore_revision_history",
         "lore_revision_info",
@@ -408,6 +410,15 @@ namespace Lore.Unity.Interop
     }}
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct LoreFileWriteArgs
+    {{
+        public LoreString Address;
+        public LoreString Path;
+        public LoreString Revision;
+        public LoreString Output;
+    }}
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct LoreRevisionCommitArgs
     {{
         public LoreString Message;
@@ -556,6 +567,12 @@ namespace Lore.Unity.Interop
     }}
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct LoreFileWriteEventData
+    {{
+        public LoreString Path;
+    }}
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct LoreBranchPushEventData
     {{
         public LoreString Remote;
@@ -677,6 +694,12 @@ namespace Lore.Unity.Interop
         public static extern int lore_file_history(
             ref LoreGlobalArgs globals,
             ref LoreFileHistoryArgs args,
+            LoreEventCallbackConfig callback);
+
+        [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int lore_file_write(
+            ref LoreGlobalArgs globals,
+            ref LoreFileWriteArgs args,
             LoreEventCallbackConfig callback);
 
         [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]

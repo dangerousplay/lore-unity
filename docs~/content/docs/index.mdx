@@ -11,7 +11,7 @@ description: Native Lore VCS integration for Unity 2022.3.22f1 (VRChat) on Windo
 
 - **Artist-First UI (`Window → Lore VCS (VRChat)`):** Plain-language controls (**Changes**, **History**, **Asset History**, **Branches**, **Settings / Agent**).
 - **Commit Graph & 3-Pane History:** Smooth cubic Bézier branch/merge rails, emerald `HEAD → branch` & slate-blue ref pills, `Author | Date | Hash` columns, live search & branch filter, and draggable horizontal splitter.
-- **Side-by-Side & Unified Diff Viewer:** Intraline word/token highlights, `↑ / ↓` change navigation (`Change k/N`), `Ignore WS` toggle, clickable overview minimap, and before/after binary previews for textures, meshes, and `.unitypackage` files.
+- **Side-by-Side Diff & Visual Texture Comparison:** Intraline word/token highlights, `↑ / ↓` change navigation (`Change k/N`), `Ignore WS` toggle, clickable overview minimap, and real historical **Before / After / Swipe / Pixel Diff** previews exported via native `lore_file_write`.
 - **Uncommitted Changes & WIP Shelves:** Keep edits in place, shelve them safely outside `Assets/` (`UserSettings/LoreShelves/`), and re-apply on any branch.
 - **Branch Switching + VRChat Avatar Reload:** Locks assembly reload, switches branches via native FFI, persists pending reload across domain reloads (`SessionState`), and reloads the pinned/active `VRCAvatarDescriptor` prefab instance.
 - **Live Progress Feedback:** Progress bar with **Start Time**, **End Time**, **Elapsed Duration**, and collapsible activity history.
@@ -19,12 +19,16 @@ description: Native Lore VCS integration for Unity 2022.3.22f1 (VRChat) on Windo
 
 New to Lore? Start with [Repository Setup & Remotes](/docs/repository-setup) to initialize a repository (offline or remote) and view or update its remote URL.
 
-## Inside Unity 2022.3.22f1
+## Inside Unity 2022.3.22f1 (Felix Feline Showcase)
+
+### Visual Texture Diff Alongside Felix Feline
+
+![Felix Feline in Unity Scene View beside the docked Lore VCS Before/After texture diff](/screenshots/felix-texture-diff-editor.png)
 
 ### Commit Graph & 3-Pane History
 
 ![Lore VCS Commit Graph and Side-by-Side Diff inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
 
-### Changes & Side-by-Side Diff View
+### Swipe Comparison for Fur & Coat Repaints
 
-![Changes and Diff view inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
+![Swipe texture diff comparing Felix Feline coat variants](/screenshots/texture-diff-coat-swipe.png)

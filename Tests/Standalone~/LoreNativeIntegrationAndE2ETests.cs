@@ -109,5 +109,66 @@ namespace Lore.Unity.Tests
                 }
             }
         }
+
+        [Fact]
+        public async Task E2E_ExportFileAndBinaryTextureDiff_ReturnsRealBeforeAndAfterBytes()
+        {
+            using var client = new LoreNativeClient(offline: true);
+            Assert.True(client.IsNativeAvailable, client.AvailabilityDiagnostic);
+
+            var tempRepo = Path.Combine(Path.GetTempPath(), "lore_texdiff_" + Guid.NewGuid().ToString("N"));
+            var customExport = Path.Combine(Path.GetTempPath(), "lore_export_" + Guid.NewGuid().ToString("N") + ".png");
+            Directory.CreateDirectory(tempRepo);
+            try
+            {
+                var createRes = await client.CreateRepositoryAsync(tempRepo, "Texture Diff Repo");
+                Assert.True(createRes.Success, createRes.ErrorMessage);
+
+                var texRel = "Assets/Textures/Eye.png";
+                var texFull = Path.Combine(tempRepo, "Assets", "Textures", "Eye.png");
+                Directory.CreateDirectory(Path.GetDirectoryName(texFull)!);
+
+                var pngV1 = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x02, 0x03, 0x04 };
+                var pngV2 = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF };
+
+                await File.WriteAllBytesAsync(texFull, pngV1);
+                Assert.True((await client.StageAsync(tempRepo, new[] { texRel })).Success);
+                Assert.True((await client.CommitAsync(tempRepo, "Add eye v1")).Success);
+                var rev1 = (await client.GetStatusAsync(tempRepo, scan: false)).Revision;
+                Assert.False(string.IsNullOrEmpty(rev1));
+
+                // Direct export via lore_file_write
+                var exportRes = await client.ExportFileAtRevisionAsync(tempRepo, texRel, rev1, customExport);
+                Assert.True(exportRes.Success, exportRes.ErrorMessage);
+                Assert.Equal(pngV1, await File.ReadAllBytesAsync(customExport));
+
+                // Working tree modification -> pre-commit binary diff fetches real Before from HEAD + After from disk
+                await File.WriteAllBytesAsync(texFull, pngV2);
+                var workingDiff = await client.GetFileDiffAsync(tempRepo, texRel, null, null);
+                Assert.True(workingDiff.Success, workingDiff.ErrorMessage);
+                Assert.True(workingDiff.IsBinary);
+                Assert.Equal(rev1, workingDiff.SourceRevision);
+                Assert.Equal(pngV1, workingDiff.SourcePreviewBytes);
+                Assert.Equal(pngV2, workingDiff.TargetPreviewBytes);
+                Assert.Equal(pngV1.Length, workingDiff.SourceSizeBytes);
+                Assert.Equal(pngV2.Length, workingDiff.TargetSizeBytes);
+
+                // Commit v2 -> revision-to-revision binary diff fetches both Before and After from Lore history
+                Assert.True((await client.StageAsync(tempRepo, new[] { texRel })).Success);
+                Assert.True((await client.CommitAsync(tempRepo, "Update eye v2")).Success);
+                var rev2 = (await client.GetStatusAsync(tempRepo, scan: false)).Revision;
+
+                var histDiff = await client.GetFileDiffAsync(tempRepo, texRel, rev1, rev2);
+                Assert.True(histDiff.Success, histDiff.ErrorMessage);
+                Assert.True(histDiff.IsBinary);
+                Assert.Equal(pngV1, histDiff.SourcePreviewBytes);
+                Assert.Equal(pngV2, histDiff.TargetPreviewBytes);
+            }
+            finally
+            {
+                try { if (File.Exists(customExport)) File.Delete(customExport); } catch { }
+                try { if (Directory.Exists(tempRepo)) Directory.Delete(tempRepo, true); } catch { }
+            }
+        }
     }
 }

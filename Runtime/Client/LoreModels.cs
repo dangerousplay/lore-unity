@@ -102,6 +102,8 @@ namespace Lore.Unity
         public bool IsBinary { get; set; }
         public long? SourceSizeBytes { get; set; }
         public long? TargetSizeBytes { get; set; }
+        public byte[]? SourcePreviewBytes { get; set; }
+        public byte[]? TargetPreviewBytes { get; set; }
         public bool IsTruncated { get; set; }
         public int TotalLines { get; set; }
         public int AddedLineCount { get; set; }

@@ -1,6 +1,6 @@
 ---
-title: Commit Graph, Side-by-Side Diff & Avatar Time-Travel
-description: Lore VCS multi-branch commit graph, side-by-side diff viewer with intraline highlights, before/after binary previews, and avatar preview on any commit.
+title: Commit Graph, Texture Diff & Avatar Time-Travel
+description: Lore VCS multi-branch commit graph, side-by-side diff viewer, native Before/After/Swipe/Pixel Diff texture comparison, and one-click avatar preview on any commit.
 ---
 
 ## Lore VCS Commit Graph & 3-Pane History
@@ -11,7 +11,7 @@ The **History** tab uses a **3-pane layout** with a draggable horizontal splitte
   - Filter toolbar with live search (message, hash, author, or branch pill), **`All Branches`** scope dropdown, refresh button, and `N commits · M branches` summary.
   - Columns: **`Graph & Message` | `Author` | `Date` | `Hash`**.
   - **8-color smooth cubic Bézier curves** for branch forks and merges, dark-cutout nodes, glowing **`HEAD`** outer ring, and hollow rings for 2-parent merge commits.
-  - **Inline rounded branch/ref pills:** emerald **`HEAD → branch`** for the active branch and slate-blue pills for other branches (`main`, `cyber-wings`).
+  - **Inline rounded branch/ref pills:** emerald **`HEAD → branch`** for the active branch and slate-blue pills for other branches (`main`, `crimson-comfy`).
   - Keyboard **Up / Down** navigation and click-to-inspect.
 - **Bottom-left — Commit Details & Changed Files:**
   - Checkpoint message, author, formatted local timestamp, summary counts (`+New ~Edit -Del`), blue **`Preview Avatar at Commit`** button, and **`Copy <shortHash>`**.
@@ -20,43 +20,49 @@ The **History** tab uses a **3-pane layout** with a draggable horizontal splitte
 - **Bottom-right — Side-by-Side Diff Viewer:**
   - Auto-loads the first changed file when you select a commit.
 
-![Lore VCS 3-pane Commit Graph and Side-by-Side Diff inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
+![Lore VCS 3-pane Commit Graph and Side-by-Side Diff for Felix Feline inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
 
-## Side-by-Side & Unified Diff Viewer
+## Side-by-Side & Unified Diff Viewer (Materials & Text)
 
 Both **Changes** and **History** share the stateful Lore VCS `LoreDiffView`:
 
 - **Segmented toggle:** **`Side-by-Side`** (default) or **`Unified`**.
 - **Change navigation:** **`↑` / `↓`** jump buttons with **`Change k/N`** counter pill.
 - **`Ignore WS`** toggle collapses whitespace-only edits into unchanged lines.
-- **Exact intraline highlights:** Highlights only the changed tokens inside paired modified lines (e.g., `pastel-pink` → `electric-cyan` or `obsidian` → `snow-slate`).
+- **Exact intraline highlights:** Highlights only the changed tokens inside paired modified lines (e.g., `_Glossiness: 0.14` → `0.22`).
 - **Clickable overview minimap:** Far-right proportional tick strip jumps straight to any change block.
 - **Colored stats summary:** `+N`, `−M`, `~K`.
 
-![Side-by-Side Diff with intraline highlights on Changes tab inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
+## Real Before / After, Swipe & Pixel Diff Texture Preview
 
-## Before / After Image & Binary Preview
+When you select an image or binary asset (`.png`, `.jpg`, `.jpeg`, `.tga`, `.psd`, `.fbx`, `.prefab`, etc.) in **Changes** or **History**, `LoreNativeClient` exports the historical **Before** file directly from Lore via native **`lore_file_write`** (capped at `32 MB` inline) and `LoreBinaryPreviewView` switches automatically to three interactive artist modes:
 
-When you select a binary asset (`.png`, `.jpg`, `.jpeg`, `.tga`, `.psd`, `.fbx`, `.prefab`, `.mat`, etc.) in **Changes** or **History**, `LoreDiffView` automatically switches to **`LoreBinaryPreviewView`**:
+- **Side-by-Side (default):** Framed **Before** and **After** cards over a procedural transparency checkerboard, showing pixel dimensions (`1024×1024 px`), exact byte sizes, and a colored size-delta badge (`-243.9 KB (-44.0%)` or `+125.2 KB (+11.8%)`).
+- **Swipe:** Single large preview with a draggable cyan divider and slider (`0% – 100%`) plus non-overlapping `BEFORE` / `AFTER` corner pills.
+- **Pixel Diff:** Generates a capped `512×512` delta heatmap that dims matching pixels to grayscale and lights up changed areas in cyan/magenta with an exact **`% pixels changed`** readout.
+- **Smart fallbacks:** Uses `Texture2D.LoadImage` for PNG/JPG plus Unity `AssetPreview.GetAssetPreview` / `GetMiniThumbnail` for `.fbx` and `.prefab` assets, and clearly notes newly added or removed files.
 
-- **Side-by-side cards:** **Before (Source Revision)** and **After (Working / Target)** with revision short hashes, file sizes, and pixel dimensions (`W × H px`).
-- **Size delta bar:** Shows exact byte change and percentage (e.g., `+14.2 KB (+8.4%)`).
-- **Smart decoding:** Fast timestamp-cached `Texture2D.LoadImage` for PNG/JPG plus Unity `AssetPreview.GetAssetPreview` / `GetMiniThumbnail` fallback for `.fbx`, `.prefab`, `.mat`, `.psd`, and `.tga`.
-- **Graceful offline fallback:** Clearly explains when historical binary bytes are unavailable offline without rendering raw garbage bytes.
+![Side-by-Side Before/After eye texture diff inside Unity 2022.3.22f1](/screenshots/texture-diff-side-by-side.png)
+
+![Swipe texture diff comparing Felix Feline fur coat variants](/screenshots/texture-diff-coat-swipe.png)
+
+![Pixel Diff heatmap on Felix Feline coat texture showing 70.7% pixels changed](/screenshots/texture-diff-coat-pixel.png)
 
 ## Easy Avatar Preview at a Particular Commit
 
-Want to see how your VRChat avatar looked three checkpoints ago without risking your current work?
+Want to see how **Felix Feline** looked on an earlier checkpoint without risking your current work?
 
-1. Open **`History`** and click any commit on the **Commit Graph**.
-2. Click **`Preview Avatar at Commit`** in the Commit Inspector header card.
+1. Open **`History`** (or dock **Lore VCS** beside your Scene View) and click any commit on the **Commit Graph**.
+2. Click **`Preview Avatar at Commit`** in the Commit Details header card.
 3. **`com.lore.unity`** handles the entire workflow safely:
    - Automatically **shelves your uncommitted WIP** under `UserSettings/LoreShelves/` if any local changes exist.
    - Calls `EditorApplication.LockReloadAssemblies()` and switches directly to `branch @ revision` via native `lorelib` P/Invoke.
    - Unlocks assembly reload, refreshes `AssetDatabase`, and persists the pending reload across Unity domain reload via `SessionState`.
-   - Reloads the pinned/active `VRCAvatarDescriptor` prefab instance right in your open scene.
+   - Reloads the pinned/active `VRCAvatarDescriptor` prefab instance (`Felix Feline`) right in your open scene.
    - Displays exact **`Start` / `End` / `Elapsed`** timing in the progress bar.
 4. When you are done inspecting, switch back to your active branch and click **`Apply`** on your saved shelf to restore your WIP.
+
+![Felix Feline in Unity Scene View beside the docked Lore VCS History commit graph](/screenshots/felix-avatar-workspace.png)
 
 ## Programmatic / AI-Agent Equivalent (MCP)
 
@@ -70,8 +76,8 @@ AI agents can trigger the exact same commit preview workflow over MCP:
   "params": {
     "name": "lore_branch_switch_and_reload",
     "arguments": {
-      "branch": "winter-look",
-      "revision": "cad928cb01570d3ddf82c3c9dda8efda66ac485c9f7bd3809fe5f73f6234d1b1",
+      "branch": "glacial-look",
+      "revision": "50ace5b472fa343ecf525fa6f7c9531d873fc2d7a99c42b434d24c3f790fa3a6",
       "localOnly": true
     }
   }

@@ -284,7 +284,7 @@ namespace Lore.Unity.Editor
         {
             EditorGUILayout.BeginHorizontal();
             // Left: changed files list + checkpoint box
-            EditorGUILayout.BeginVertical(GUILayout.Width(280));
+            EditorGUILayout.BeginVertical(GUILayout.Width(310));
             _listScroll = EditorGUILayout.BeginScrollView(_listScroll);
             var entries = _status?.Entries;
             if (entries == null || entries.Count == 0)
@@ -306,7 +306,9 @@ namespace Lore.Unity.Editor
                         LoreFileChangeKind.Conflicted => "[!]",
                         _ => "[Edit]"
                     };
-                    if (GUILayout.Button($"{badge} {entry.Path}", EditorStyles.miniButton))
+                    var fileName = System.IO.Path.GetFileName(entry.Path);
+                    var content = new GUIContent($"{badge} {fileName}", entry.Path);
+                    if (GUILayout.Button(content, EditorStyles.miniButton, GUILayout.ExpandWidth(true), GUILayout.MinWidth(80)))
                     {
                         LoadDiffAsync(entry.Path, null, null);
                     }
@@ -552,11 +554,20 @@ namespace Lore.Unity.Editor
                 !string.IsNullOrEmpty(loadedPath) ? $"Loaded: {loadedPath}" : $"Cache: {cacheRoot}",
                 EditorStyles.wordWrappedMiniLabel);
 
-            EditorGUI.BeginChangeCheck();
-            s.autoDownloadNativeRuntime = EditorGUILayout.Toggle("Auto-Download Native Runtime", s.autoDownloadNativeRuntime);
-            if (EditorGUI.EndChangeCheck())
+            var prevLabelWidth = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = 205f;
+            try
             {
-                LoreEditorSettings.Save();
+                EditorGUI.BeginChangeCheck();
+                s.autoDownloadNativeRuntime = EditorGUILayout.Toggle("Auto-Download Native Runtime", s.autoDownloadNativeRuntime);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    LoreEditorSettings.Save();
+                }
+            }
+            finally
+            {
+                EditorGUIUtility.labelWidth = prevLabelWidth;
             }
 
             if (LoreNativeBootstrap.IsDownloading)

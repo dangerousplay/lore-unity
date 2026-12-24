@@ -36,26 +36,26 @@ export default function HomePage() {
       </div>
       <div className="mt-14 w-full max-w-5xl overflow-hidden rounded-xl border shadow-lg text-left">
         <div className="border-b bg-fd-card px-4 py-2 text-xs font-medium text-fd-muted-foreground">
-          Lore VCS Multi-Branch Commit Graph &amp; Side-by-Side Diff · Unity 2022.3.22f1
+          Lore VCS Multi-Branch Commit Graph &amp; Side-by-Side Diff · Felix Feline Avatar · Unity 2022.3.22f1
         </div>
         <img
           src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/history-commit-inspector.png`}
-          alt="Lore VCS multi-branch commit graph and side-by-side diff running inside Unity 2022.3.22f1"
+          alt="Lore VCS multi-branch commit graph and side-by-side diff for the Felix Feline avatar inside Unity 2022.3.22f1"
           className="w-full"
         />
       </div>
       <div className="mt-8 grid w-full max-w-5xl grid-cols-1 gap-6 text-left sm:grid-cols-2">
         <Link
-          href="/docs/artist-workflows"
+          href="/docs/visual-history"
           className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary"
         >
           <img
-            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/changes-tab.png`}
-            alt="Pre-commit side-by-side diff and WIP shelves inside Unity 2022.3.22f1"
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/felix-texture-diff-editor.png`}
+            alt="Felix Feline VRChat avatar in Unity Scene View alongside docked Lore VCS Before/After texture diff"
             className="w-full border-b"
           />
           <div className="px-4 py-3 text-sm font-medium group-hover:text-fd-primary">
-            Pre-Commit Side-by-Side Diff &amp; WIP Shelves →
+            Felix Feline in Unity + Live Texture Diff →
           </div>
         </Link>
         <Link
@@ -63,12 +63,38 @@ export default function HomePage() {
           className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary"
         >
           <img
-            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/branches-tab.png`}
-            alt="One-click branch switching and VRChat avatar reload inside Unity 2022.3.22f1"
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/texture-diff-coat-swipe.png`}
+            alt="Lore VCS Swipe comparison showing warm orange fur Before vs brighter glacial coat After"
             className="w-full border-b"
           />
           <div className="px-4 py-3 text-sm font-medium group-hover:text-fd-primary">
-            One-Click Branch Switch &amp; VRChat Avatar Reload →
+            Swipe &amp; Pixel Diff for Fur Repaints →
+          </div>
+        </Link>
+        <Link
+          href="/docs/artist-workflows"
+          className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary"
+        >
+          <img
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/felix-avatar-workspace.png`}
+            alt="Felix Feline multi-branch workspace inside Unity 2022.3.22f1 with Lore VCS commit graph and Swipe preview"
+            className="w-full border-b"
+          />
+          <div className="px-4 py-3 text-sm font-medium group-hover:text-fd-primary">
+            Multi-Branch Avatar Workspace &amp; One-Click Reload →
+          </div>
+        </Link>
+        <Link
+          href="/docs/artist-workflows"
+          className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary"
+        >
+          <img
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/screenshots/branches-tab.png`}
+            alt="One-click branch switching for glacial-look, main, and crimson-comfy inside Unity 2022.3.22f1"
+            className="w-full border-b"
+          />
+          <div className="px-4 py-3 text-sm font-medium group-hover:text-fd-primary">
+            Switch Looks Safely with WIP Shelves →
           </div>
         </Link>
       </div>

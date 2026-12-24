@@ -305,7 +305,7 @@ namespace Lore.Unity
 
             if (LorePathUtils.IsLikelyBinaryExtension(normPath))
             {
-                return Task.FromResult(BuildBinaryDiffSummary(repositoryPath, normPath, sourceRevision, targetRevision));
+                return BuildBinaryDiffAsync(repositoryPath, normPath, sourceRevision, targetRevision, cancellationToken);
             }
 
             return Task.Run(() =>
@@ -924,34 +924,185 @@ namespace Lore.Unity
             };
         }
 
-        private static LoreDiffResult BuildBinaryDiffSummary(
+        private const long MaxInlinePreviewBytes = 32L * 1024L * 1024L;
+
+        public Task<LoreOperationResult> ExportFileAtRevisionAsync(
+            string repositoryPath,
+            string relativePath,
+            string? revision,
+            string outputFilePath,
+            CancellationToken cancellationToken = default)
+        {
+            EnsureReady();
+            var normPath = LorePathUtils.NormalizeRepoRelativePath(relativePath);
+            if (!_available)
+            {
+                return Task.FromResult(LoreOperationResult.Fail(_diagnostic ?? "Lore native library unavailable.", "NATIVE_UNAVAILABLE"));
+            }
+            if (string.IsNullOrWhiteSpace(normPath))
+            {
+                return Task.FromResult(LoreOperationResult.Fail("Repository path is required.", LoreErrorCodes.MissingArgument));
+            }
+            if (string.IsNullOrWhiteSpace(outputFilePath))
+            {
+                return Task.FromResult(LoreOperationResult.Fail("Output file path is required.", LoreErrorCodes.MissingArgument));
+            }
+
+            return Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var outDir = Path.GetDirectoryName(outputFilePath);
+                if (!string.IsNullOrEmpty(outDir) && !Directory.Exists(outDir))
+                {
+                    Directory.CreateDirectory(outDir!);
+                }
+
+                using var scope = new NativeCallScope();
+                var globals = CreateGlobals(scope, repositoryPath);
+                var args = new LoreFileWriteArgs
+                {
+                    Path = scope.AllocString(normPath),
+                    Revision = string.IsNullOrEmpty(revision) ? default : scope.AllocString(revision!),
+                    Output = scope.AllocString(outputFilePath)
+                };
+
+                int completeStatus = 0;
+                string? errorMsg = null;
+
+                var rc = InvokeWithCallback(
+                    cb => LoreNative.lore_file_write(ref globals, ref args, cb),
+                    (tag, payload) =>
+                    {
+                        if (tag == LoreEventTag.COMPLETE)
+                        {
+                            var data = Marshal.PtrToStructure<LoreCompleteEventData>(payload);
+                            completeStatus = data.Status;
+                            if (data.Status != 0)
+                            {
+                                errorMsg = data.Error.Message.ToManagedString();
+                            }
+                        }
+                    });
+
+                if (rc != 0 || completeStatus != 0)
+                {
+                    var code = rc != 0 ? rc : completeStatus;
+                    return LoreOperationResult.Fail(
+                        string.IsNullOrEmpty(errorMsg) ? $"lore_file_write failed with code {code}." : errorMsg!,
+                        $"LORE_ERR_{code}");
+                }
+
+                return File.Exists(outputFilePath)
+                    ? LoreOperationResult.Ok(outputFilePath)
+                    : LoreOperationResult.Fail($"lore_file_write succeeded but '{outputFilePath}' was not created.", "FILE_NOT_WRITTEN");
+            }, cancellationToken);
+        }
+
+        private async Task<LoreDiffResult> BuildBinaryDiffAsync(
             string repoPath,
             string normPath,
             string? sourceRevision,
-            string? targetRevision)
+            string? targetRevision,
+            CancellationToken cancellationToken)
         {
-            long? targetSize = null;
-            try
+            var resolvedSourceRev = sourceRevision;
+            if (string.IsNullOrEmpty(resolvedSourceRev) && string.IsNullOrEmpty(targetRevision))
             {
-                var full = Path.Combine(repoPath, normPath.Replace('/', Path.DirectorySeparatorChar));
-                if (File.Exists(full))
+                var status = await GetStatusAsync(repoPath, scan: false, cancellationToken).ConfigureAwait(false);
+                if (status.Success && !string.IsNullOrEmpty(status.Revision))
                 {
-                    targetSize = new FileInfo(full).Length;
+                    resolvedSourceRev = status.Revision;
                 }
             }
-            catch
+
+            var isImage = LorePathUtils.IsImageExtension(normPath);
+            long? sourceSize = null;
+            byte[]? sourceBytes = null;
+            long? targetSize = null;
+            byte[]? targetBytes = null;
+
+            // Source ("Before") exported from Lore history via native lore_file_write
+            if (!string.IsNullOrEmpty(resolvedSourceRev))
             {
-                // Ignore IO errors when reading optional size preview.
+                var tempSrc = Path.Combine(Path.GetTempPath(), $"lore_prev_src_{Guid.NewGuid():N}{Path.GetExtension(normPath)}");
+                try
+                {
+                    var exported = await ExportFileAtRevisionAsync(repoPath, normPath, resolvedSourceRev, tempSrc, cancellationToken).ConfigureAwait(false);
+                    if (exported.Success && File.Exists(tempSrc))
+                    {
+                        sourceSize = new FileInfo(tempSrc).Length;
+                        if (isImage && sourceSize.Value > 0 && sourceSize.Value <= MaxInlinePreviewBytes)
+                        {
+                            sourceBytes = File.ReadAllBytes(tempSrc);
+                        }
+                    }
+                }
+                catch
+                {
+                    // File may not have existed at sourceRevision (newly added asset).
+                }
+                finally
+                {
+                    try { if (File.Exists(tempSrc)) File.Delete(tempSrc); } catch { }
+                }
+            }
+
+            // Target ("After") exported from targetRevision or read directly from the working tree
+            if (!string.IsNullOrEmpty(targetRevision))
+            {
+                var tempDst = Path.Combine(Path.GetTempPath(), $"lore_prev_dst_{Guid.NewGuid():N}{Path.GetExtension(normPath)}");
+                try
+                {
+                    var exported = await ExportFileAtRevisionAsync(repoPath, normPath, targetRevision, tempDst, cancellationToken).ConfigureAwait(false);
+                    if (exported.Success && File.Exists(tempDst))
+                    {
+                        targetSize = new FileInfo(tempDst).Length;
+                        if (isImage && targetSize.Value > 0 && targetSize.Value <= MaxInlinePreviewBytes)
+                        {
+                            targetBytes = File.ReadAllBytes(tempDst);
+                        }
+                    }
+                }
+                catch
+                {
+                    // File may have been deleted in targetRevision.
+                }
+                finally
+                {
+                    try { if (File.Exists(tempDst)) File.Delete(tempDst); } catch { }
+                }
+            }
+            else
+            {
+                try
+                {
+                    var full = Path.Combine(repoPath, normPath.Replace('/', Path.DirectorySeparatorChar));
+                    if (File.Exists(full))
+                    {
+                        targetSize = new FileInfo(full).Length;
+                        if (isImage && targetSize.Value > 0 && targetSize.Value <= MaxInlinePreviewBytes)
+                        {
+                            targetBytes = File.ReadAllBytes(full);
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore IO errors when reading optional preview.
+                }
             }
 
             return new LoreDiffResult
             {
                 Success = true,
                 Path = normPath,
-                SourceRevision = sourceRevision,
+                SourceRevision = resolvedSourceRev,
                 TargetRevision = targetRevision,
                 IsBinary = true,
-                TargetSizeBytes = targetSize
+                SourceSizeBytes = sourceSize,
+                TargetSizeBytes = targetSize,
+                SourcePreviewBytes = sourceBytes,
+                TargetPreviewBytes = targetBytes
             };
         }
 

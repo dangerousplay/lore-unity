@@ -24,6 +24,7 @@ namespace Lore.Unity.Interop
         BRANCH_SWITCH_END = 78,
         FILE_DIFF = 81,
         FILE_HISTORY = 83,
+        FILE_WRITE = 84,
         REPOSITORY_STATUS_REVISION = 153,
         REPOSITORY_STATUS_FILE = 154,
         REPOSITORY_STATUS_COUNT = 155,
@@ -304,6 +305,15 @@ namespace Lore.Unity.Interop
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct LoreFileWriteArgs
+    {
+        public LoreString Address;
+        public LoreString Path;
+        public LoreString Revision;
+        public LoreString Output;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct LoreRevisionCommitArgs
     {
         public LoreString Message;
@@ -452,6 +462,12 @@ namespace Lore.Unity.Interop
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct LoreFileWriteEventData
+    {
+        public LoreString Path;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct LoreBranchPushEventData
     {
         public LoreString Remote;
@@ -573,6 +589,12 @@ namespace Lore.Unity.Interop
         public static extern int lore_file_history(
             ref LoreGlobalArgs globals,
             ref LoreFileHistoryArgs args,
+            LoreEventCallbackConfig callback);
+
+        [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int lore_file_write(
+            ref LoreGlobalArgs globals,
+            ref LoreFileWriteArgs args,
             LoreEventCallbackConfig callback);
 
         [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]

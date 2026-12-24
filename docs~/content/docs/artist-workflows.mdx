@@ -1,39 +1,52 @@
 ---
 title: Artist Workflows
-description: Daily VRChat avatar workflows — diffs, WIP shelves, quick branch switching, commit/push, and asset history.
+description: Visual VRChat avatar workflows starring Felix Feline — texture diffs, WIP shelves, outfit branch switching, and instant avatar reload.
 ---
 
-## Changes, Pre-Commit Diffs & Commit / Push
+This guide walks through an everyday VRChat avatar session using **Felix Feline** — no Git commands or external diff tools required.
 
-Open the **Changes** tab to inspect modified, new, deleted, or conflicted assets before creating a checkpoint.
+## 1. Spot Texture Repaints Before Saving (Before / After)
 
-- Click any file to inspect its **Side-by-Side** or **Unified** diff with intraline highlights (`+N −M ~K`), `↑ / ↓` change navigation (`Change k/N`), `Ignore WS` toggle, and a clickable overview minimap.
-- Binary assets (`.png`, `.fbx`, `.unitypackage`, etc.) show before/after visual previews (`Texture2D` / `AssetPreview`) alongside file metadata instead of raw bytes.
-- Use **Save Checkpoint** (commit), **Save & Upload** (commit + push), or the toolbar **Upload (Push)** button.
+Whenever you repaint eyes, fur markings, or outfit textures in Substance Painter, Photoshop, or Clip Studio, open the **Changes** tab and click the texture. Lore VCS pulls the committed **Before** image straight from your checkpoint and displays it next to your **After** working copy — complete with pixel dimensions, file size delta, and a transparency checkerboard.
 
-![Changes tab inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
+![Felix Feline in Unity Scene View beside the docked Lore VCS Before/After eye texture diff](/screenshots/felix-texture-diff-editor.png)
 
-## Uncommitted WIP Shelves
+In the close-up below, you can verify Felix&apos;s switch from pink-red eyes (`554.1 KB`) to glacial cyan eyes (`310.2 KB`, **`-243.9 KB / -44.0%`**) before clicking **Save Checkpoint**.
 
-Need to test another branch without losing your in-progress shader or texture edits?
+![Close-up of Lore VCS Side-by-Side eye texture diff for Felix Feline](/screenshots/texture-diff-side-by-side.png)
 
-- **Shelve WIP:** Saves modified/added/deleted file state outside `Assets/` under `UserSettings/LoreShelves/` so Unity never imports backups.
-- **Apply:** Restores the shelved files onto whichever branch you are currently viewing.
-- **Switch Policies:** Choose **KeepInPlace**, **ShelveAndSwitch**, **CommitFirst**, or guarded **DiscardAndReset**.
+## 2. Compare Fur & Coat Repaints with Swipe & Pixel Diff
 
-## Quick Branch Switch + VRChat Avatar Reload
+Need to catch subtle hue shifts or stray pixels across a 1K–4K UV atlas? Switch the toolbar to **Swipe** or **Pixel Diff**:
 
-Use the top-bar branch dropdown, the **Branches** tab, or **`Window → Lore VCS → Quick Switch Branch...`**:
+- **Swipe:** Drag the cyan divider (or slider) across the coat UV to compare Felix&apos;s warm orange base coat against the brighter glacial fur repaint.
 
-1. Snapshots the active/pinned `VRCAvatarDescriptor` object (detected via reflection — no hard VRCSDK dependency).
-2. Calls `EditorApplication.LockReloadAssemblies()` and runs `lore_branch_switch` on a worker thread.
-3. Unlocks assembly reload, refreshes `AssetDatabase`, persists pending reload across domain reload via `SessionState`, and reloads the avatar prefab instance.
+![Swipe comparison of Felix Feline coat repaint (warm orange Before vs brighter glacial After)](/screenshots/texture-diff-coat-swipe.png)
 
-![Branches tab inside Unity 2022.3.22f1](/screenshots/branches-tab.png)
+- **Pixel Diff:** Matching pixels dim automatically while changed areas light up in magenta/cyan with an exact percentage readout (`70.7% pixels changed`).
 
-## Commit Inspector & Asset Modification History
+![Pixel Diff heatmap highlighting 70.7% changed pixels on Felix Feline coat texture](/screenshots/texture-diff-coat-pixel.png)
 
-- **History tab:** Explore the multi-branch **Commit Graph** (`Graph & Message | Author | Date | Hash`) with live search and branch filtering, then select any checkpoint to inspect its message, author, timestamp, copy its hash, search/filter changed files (`All` / `New` / `Edit` / `Del` / `Binary`), ping assets in Unity&apos;s Project window (`◎`), jump to full history (`H`), and review the side-by-side diff.
-- **Right-click context menu:** In Unity&apos;s Project window, right-click any asset → **`Lore VCS → Show Asset History`** or **`Preview Uncommitted Changes`**.
+## 3. Experiment Fearlessly with WIP Shelves
 
-![Commit Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
+Working on a shader tweak or lighting test on `Felix_Body.mat` when a friend asks to compare another outfit?
+
+- **Shelve WIP:** Saves your modified/added/deleted files safely outside `Assets/` (`UserSettings/LoreShelves/`) so Unity never re-imports backup copies.
+- **Apply:** Click **Apply** on `Warm sunset coat test (1)` whenever you want to bring those edits right back.
+- **Text & material diffs:** Click any `.mat` file to see exact property edits side-by-side (`_Metallic: 0 → 0.08`) before saving.
+
+![Changes tab showing Felix Feline material diff and saved WIP shelf](/screenshots/changes-tab.png)
+
+## 4. Switch Avatar Looks & Auto-Reload Felix
+
+Dock **Lore VCS** beside your Scene View to keep **Felix Feline** in frame while browsing **`glacial-look`**, **`main`**, and **`crimson-comfy`**. Pick any checkpoint to inspect its files or click **`Preview Avatar at Commit`** to test an older look right on your avatar.
+
+![Felix Feline in Unity Scene View beside the docked Lore VCS History commit graph and Swipe preview](/screenshots/felix-avatar-workspace.png)
+
+Use the **Branches** tab, the top-bar branch dropdown, or **`Window → Lore VCS → Quick Switch Branch...`**:
+
+1. Snapshots the active/pinned `VRCAvatarDescriptor` object (`Felix Feline (Prefab)` — detected via reflection, no hard VRCSDK dependency).
+2. Calls `EditorApplication.LockReloadAssemblies()` and switches branches via native `lorelib`.
+3. Unlocks assembly reload, refreshes `AssetDatabase`, persists the reload across domain reload via `SessionState`, and reloads Felix automatically.
+
+![Branches tab showing glacial-look, main, and crimson-comfy with Switch & Reload Avatar](/screenshots/branches-tab.png)

@@ -37,6 +37,8 @@ namespace Lore.Unity.Tests
             Task.FromResult<IReadOnlyList<LoreAssetHistoryEntry>>(new[] { new LoreAssetHistoryEntry { Path = path, Revision = "abcdef123456", RevisionNumber = 1, SizeBytes = 128, ChangeKind = LoreFileChangeKind.Added } });
         public Task<LorePushResult> PushBranchAsync(string repo, string? branch = null, bool fastForwardMerge = false, CancellationToken ct = default) =>
             Task.FromResult(new LorePushResult { Success = true, Branch = branch ?? "main", Remote = "origin", Message = "Uploaded." });
+        public Task<LoreOperationResult> ExportFileAtRevisionAsync(string repo, string path, string? revision, string outputFilePath, CancellationToken ct = default) =>
+            Task.FromResult(LoreOperationResult.Ok(outputFilePath));
     }
 
     internal sealed class FakeAvatarHost : ILoreAvatarReloadHost
