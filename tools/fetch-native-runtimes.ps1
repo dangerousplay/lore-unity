@@ -39,8 +39,9 @@ function Write-PluginMeta {
     $Guid = ([BitConverter]::ToString($HashBytes) -replace "-", "").ToLowerInvariant()
 
     $IsWin = ($PlatformName -eq "Win64")
-    $WinEnabled = if ($IsWin) { 1 } else { 0 }
-    $LinEnabled = if (-not $IsWin) { 1 } else { 0 }
+    $IsLin = ($PlatformName -eq "Linux64")
+    $IsMac = ($PlatformName -eq "OSX")
+    $EditorOs = if ($IsWin) { "Windows" } elseif ($IsLin) { "Linux" } else { "OSX" }
 
     $Meta = @"
 fileFormatVersion: 2
@@ -68,13 +69,19 @@ PluginImporter:
       settings:
         CPU: $CpuName
         DefaultValueInitialized: true
-        OS: $(if ($IsWin) { "Windows" } else { "Linux" })
+        OS: $EditorOs
   - first:
       Standalone: Linux64
     second:
       enabled: 0
       settings:
         CPU: x86_64
+  - first:
+      Standalone: OSXUniversal
+    second:
+      enabled: 0
+      settings:
+        CPU: AnyCPU
   - first:
       Standalone: Win64
     second:
@@ -106,6 +113,16 @@ Get-ChildItem -Path (Join-Path $LinDir "runtimes\linux-x64\native") -File | ForE
     Copy-Item -Path $_.FullName -Destination $Dest -Force
     Write-PluginMeta -PluginPath $Dest -PlatformName "Linux64" -CpuName "x86_64" -GuidSeed "com.lore.unity:linux-x64:$($_.Name)"
     Write-Host "Installed Linux native binary: $Dest ($($_.Length) bytes)"
+}
+
+$MacDir = Get-NuGetPackage -PackageId "LoreVcs.runtime.osx-arm64" -PkgVersion $Version
+$MacTarget = Join-Path $RepoRoot "Plugins\macOS\arm64"
+New-Item -ItemType Directory -Force -Path $MacTarget | Out-Null
+Get-ChildItem -Path (Join-Path $MacDir "runtimes\osx-arm64\native") -File | ForEach-Object {
+    $Dest = Join-Path $MacTarget $_.Name
+    Copy-Item -Path $_.FullName -Destination $Dest -Force
+    Write-PluginMeta -PluginPath $Dest -PlatformName "OSX" -CpuName "ARM64" -GuidSeed "com.lore.unity:osx-arm64:$($_.Name)"
+    Write-Host "Installed macOS ARM64 native binary: $Dest ($($_.Length) bytes)"
 }
 
 if ($IncludeSdkRef) {

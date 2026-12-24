@@ -3,6 +3,7 @@
   "nugetBaseUrl": "https://api.nuget.org/v3-flatcontainer",
   "rids": [
     "win-x64",
-    "linux-x64"
+    "linux-x64",
+    "osx-arm64"
   ]
 }

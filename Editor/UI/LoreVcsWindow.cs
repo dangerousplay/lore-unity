@@ -97,6 +97,7 @@ namespace Lore.Unity.Editor
                 AvatarReloadService.Instance.ClearPendingReload);
 
             LiveReloadWatcher.OnDirtyBatchFlushed += OnBackgroundDirtyFlush;
+            LoreNativeBootstrap.OnRuntimeStateChanged += OnNativeRuntimeStateChanged;
             RefreshStatusAsync(scan: false);
             RefreshBranchesAsync();
         }
@@ -104,8 +105,32 @@ namespace Lore.Unity.Editor
         private void OnDisable()
         {
             LiveReloadWatcher.OnDirtyBatchFlushed -= OnBackgroundDirtyFlush;
+            LoreNativeBootstrap.OnRuntimeStateChanged -= OnNativeRuntimeStateChanged;
             _client?.Dispose();
             _client = null;
+        }
+
+        private void OnNativeRuntimeStateChanged()
+        {
+            var wasAvailable = _client != null && _client.IsNativeAvailable;
+            if (!wasAvailable && !LoreNativeBootstrap.IsDownloading && string.IsNullOrEmpty(LoreNativeBootstrap.LastError))
+            {
+                _client?.Dispose();
+                _client = new LoreNativeClient();
+                _orchestrator = new BranchSwitchOrchestrator(
+                    _client,
+                    AvatarReloadService.Instance,
+                    AvatarReloadService.Instance.SavePendingReload,
+                    AvatarReloadService.Instance.ClearPendingReload);
+
+                if (_client.IsNativeAvailable)
+                {
+                    _bannerMessage = $"Lore native runtime ready (v{_client.NativeVersion}).";
+                    RefreshStatusAsync(scan: false);
+                    RefreshBranchesAsync();
+                }
+            }
+            Repaint();
         }
 
         private void OnBackgroundDirtyFlush()
@@ -120,7 +145,7 @@ namespace Lore.Unity.Editor
 
             if (_client != null && !_client.IsNativeAvailable)
             {
-                EditorGUILayout.HelpBox(_client.AvailabilityDiagnostic ?? "Lore native runtime not loaded.", MessageType.Error);
+                DrawNativeRuntimeSetupPanel();
             }
 
             if (!string.IsNullOrEmpty(_bannerMessage))
@@ -511,6 +536,106 @@ namespace Lore.Unity.Editor
             }
             EditorGUILayout.EndHorizontal();
             EditorGUILayout.HelpBox($"MCP endpoint: {LoreMcpBridge.EndpointUrl}  (manifest: tools/mcp-tools.json)", MessageType.Info);
+
+            EditorGUILayout.Space(8);
+            GUILayout.Label("Native Runtime (lorelib)", EditorStyles.boldLabel);
+            var rid = Lore.Unity.Interop.LoreLibraryLoader.ResolveCurrentRid() ?? "unsupported";
+            var isLoaded = _client != null && _client.IsNativeAvailable;
+            GUILayout.Label(
+                isLoaded
+                    ? $"● Ready: lorelib {_client!.NativeVersion} ({rid})"
+                    : $"○ Missing ({rid})",
+                EditorStyles.miniLabel);
+            var loadedPath = Lore.Unity.Interop.LoreLibraryLoader.LoadedBinaryPath;
+            var cacheRoot = Lore.Unity.Interop.LoreNativeRuntimeManager.GetDefaultCacheRoot();
+            GUILayout.Label(
+                !string.IsNullOrEmpty(loadedPath) ? $"Loaded: {loadedPath}" : $"Cache: {cacheRoot}",
+                EditorStyles.wordWrappedMiniLabel);
+
+            EditorGUI.BeginChangeCheck();
+            s.autoDownloadNativeRuntime = EditorGUILayout.Toggle("Auto-Download Native Runtime", s.autoDownloadNativeRuntime);
+            if (EditorGUI.EndChangeCheck())
+            {
+                LoreEditorSettings.Save();
+            }
+
+            if (LoreNativeBootstrap.IsDownloading)
+            {
+                DrawRuntimeDownloadProgressBar();
+            }
+            else
+            {
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("Download / Verify Runtime"))
+                {
+                    _ = LoreNativeBootstrap.EnsureRuntimeInstalledAsync(force: false, interactive: true);
+                }
+                if (GUILayout.Button("Import Local File…"))
+                {
+                    PromptImportLocalRuntime();
+                }
+                if (GUILayout.Button("Open Cache Folder"))
+                {
+                    if (!System.IO.Directory.Exists(cacheRoot))
+                    {
+                        System.IO.Directory.CreateDirectory(cacheRoot);
+                    }
+                    EditorUtility.RevealInFinder(cacheRoot);
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+        }
+
+        private void DrawNativeRuntimeSetupPanel()
+        {
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            if (LoreNativeBootstrap.IsDownloading)
+            {
+                DrawRuntimeDownloadProgressBar();
+            }
+            else
+            {
+                var msg = !string.IsNullOrEmpty(LoreNativeBootstrap.LastError)
+                    ? LoreNativeBootstrap.LastError!
+                    : (_client?.AvailabilityDiagnostic ?? "Lore native runtime is not installed yet.");
+                EditorGUILayout.HelpBox(msg, MessageType.Warning);
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("Download Native Runtime Automatically", GUILayout.Height(24)))
+                {
+                    _ = LoreNativeBootstrap.EnsureRuntimeInstalledAsync(force: false, interactive: false);
+                }
+                if (GUILayout.Button("Import Local Binary / .nupkg…", GUILayout.Height(24), GUILayout.Width(210)))
+                {
+                    PromptImportLocalRuntime();
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.EndVertical();
+        }
+
+        private void DrawRuntimeDownloadProgressBar()
+        {
+            var p = LoreNativeBootstrap.CurrentProgress;
+            var pct = p != null ? p.Progress01 : 0.05f;
+            var label = p != null ? p.Stage : "Downloading Lore native runtime...";
+            if (p != null && p.BytesReceived > 0)
+            {
+                var rxMb = p.BytesReceived / (1024f * 1024f);
+                label = p.TotalBytes.HasValue && p.TotalBytes.Value > 0
+                    ? $"{p.Stage} ({rxMb:F1} / {p.TotalBytes.Value / (1024f * 1024f):F1} MB — {pct * 100f:F0}%)"
+                    : $"{p.Stage} ({rxMb:F1} MB)";
+            }
+            var barRect = GUILayoutUtility.GetRect(18, 20, GUILayout.ExpandWidth(true));
+            EditorGUI.ProgressBar(barRect, pct, label);
+        }
+
+        private void PromptImportLocalRuntime()
+        {
+            var picked = EditorUtility.OpenFilePanel("Select Lore native binary (.dll, .so, .dylib) or .nupkg", string.Empty, string.Empty);
+            if (!string.IsNullOrEmpty(picked))
+            {
+                _ = LoreNativeBootstrap.ImportLocalRuntimeAsync(picked);
+            }
         }
 
         private async void RefreshStatusAsync(bool scan)

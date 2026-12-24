@@ -9,15 +9,18 @@ Epic Games&apos; `LoreVcs` NuGet SDK targets `net9.0` / `net10.0`, which cannot 
 
 `tools/generate-interop.py` parses `EpicGames/lore`&apos;s `cbindgen` header (`lore-capi/lore.h` v0.15.0) and generates:
 - `Runtime/Interop/LoreNative.Generated.cs` — **20 event tags**, **19 native C functions**, classic `[DllImport(..., CallingConvention.Cdecl)]` bindings.
-- `LoreLibraryLoader.cs` — cross-platform resolver and diagnostic errors for missing/incompatible `lorelib.dll` / `liblorelib.so`.
+- `LoreLibraryLoader.cs` — cross-platform dynamic preloader and resolver (`LoadLibraryExW`, `dlopen`, `NativeLibrary`) with clear diagnostics for Windows (`.dll`), Linux (`.so`), and macOS ARM64 (`.dylib`).
+- `LoreNativeRuntimeManager.cs` — pure `.NET Standard 2.1` downloader, cache manager, safe zip extractor, local `.nupkg`/binary importer, and deterministic Editor-only `.meta` generator.
+- `LoreNativeBootstrap.cs` — Unity `[InitializeOnLoad]` bootstrap that preloads known locations and auto-downloads the platform binary on first launch when missing (skipped in `-batchmode`).
 - `LoreNativeClient.cs` — safe async wrapper pinning UTF-8 buffers & `GCHandle` callbacks and copying native event strings inside callbacks before returning.
 
 ## Verification Matrix
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Standalone (.NET 8) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **64 / 64 passed** |
-| Unity 2022.3.22f1 EditMode | `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode` | **6 / 6 passed** (`exit code 0`) |
+| Standalone (.NET 8) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **77 / 77 passed** |
+| Unity 2022.3.22f1 EditMode | `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode` | **7 / 7 passed** (`exit code 0`) |
+| Pre-Bundled Package Builder | `python3 tools/build-unity-bundle.py` | **96 files, 69.02 MB** (`.dll`, `.so`, `.dylib` + `.meta`) |
 | Companion MCP Server | `dotnet build tools/Lore.Unity.McpServer~/Lore.Unity.McpServer.csproj` | **0 errors** |
 
-Standalone tests include JSON **DDT suites** (`Fixtures/*.json`), `LoreCommitGraphLayout` multi-branch/merge topology, `LoreSideBySideDiffBuilder` intraline diff coverage, `LoreShelfService` edge cases, concurrency/exception recovery in `BranchSwitchOrchestrator`, `LoreProgressTracker` timing & bounds, and a **live loopback HTTP MCP exploratory test** backed by real `lorelib.dll` `0.15.0`.
+Standalone tests include JSON **DDT suites** (`Fixtures/*.json`), `LoreNativeRuntimeManager` download/cache/meta/traversal/preload coverage, `LoreCommitGraphLayout` multi-branch/merge topology, `LoreSideBySideDiffBuilder` intraline diff coverage, `LoreShelfService` edge cases, concurrency/exception recovery in `BranchSwitchOrchestrator`, `LoreProgressTracker` timing & bounds, and a **live loopback HTTP MCP exploratory test** backed by real `lorelib.dll` `0.15.0`.

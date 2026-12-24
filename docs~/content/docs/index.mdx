@@ -3,9 +3,11 @@ title: Overview
 description: Native Lore VCS integration for Unity 2022.3.22f1 (VRChat) on Windows and Linux.
 ---
 
-**`com.lore.unity`** brings Epic Games&apos; open-source [Lore](https://github.com/EpicGames/lore) version control system directly into **Unity 2022.3.22f1** — VRChat&apos;s supported Editor version — using auto-generated C# 9.0 P/Invoke FFI bindings against `lorelib` `0.15.0`.
+**`com.lore.unity`** brings Epic Games&apos; open-source [Lore](https://github.com/EpicGames/lore) version control system directly into **Unity 2022.3.22f1** — VRChat&apos;s supported Editor version — using auto-generated C# 9.0 P/Invoke FFI bindings against `lorelib` `0.15.0`. Native runtimes (`.dll`, `.so`, `.dylib`) come pre-bundled in release zips or download automatically inside Unity.
 
 ## Highlights
+
+- **Zero-Setup Native Runtimes (`.dll`, `.so`, `.dylib`):** Pre-bundled in GitHub Release / VCC packages and auto-downloaded on first launch in UPM installs (with air-gapped local binary / `.nupkg` import).
 
 - **Artist-First UI (`Window → Lore VCS (VRChat)`):** Plain-language controls (**Changes**, **History**, **Asset History**, **Branches**, **Settings / Agent**).
 - **Commit Graph & 3-Pane History:** Smooth cubic Bézier branch/merge rails, emerald `HEAD → branch` & slate-blue ref pills, `Author | Date | Hash` columns, live search & branch filter, and draggable horizontal splitter.

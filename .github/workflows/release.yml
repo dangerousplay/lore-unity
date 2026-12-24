@@ -1,0 +1,71 @@
+name: Release Pre-Bundled Unity Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Resolve version and tag
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION="$(python3 -c "import json; print(json.load(open('package.json'))['version'])")"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=com.lore.unity-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build pre-bundled Unity package zip
+        shell: bash
+        run: |
+          python3 tools/build-unity-bundle.py --output "dist/${{ steps.meta.outputs.zip_name }}"
+          sha256sum "dist/${{ steps.meta.outputs.zip_name }}" > "dist/${{ steps.meta.outputs.zip_name }}.sha256"
+
+      - name: Verify bundled binaries (.dll, .so, .dylib)
+        shell: bash
+        run: |
+          python3 -c "
+          import zipfile
+          with zipfile.ZipFile('dist/${{ steps.meta.outputs.zip_name }}') as z:
+              names = set(z.namelist())
+              required = [
+                  'Plugins/x86_64/lorelib.dll',
+                  'Plugins/x86_64/lorelib.dll.meta',
+                  'Plugins/Linux/x86_64/liblorelib.so',
+                  'Plugins/Linux/x86_64/liblorelib.so.meta',
+                  'Plugins/macOS/arm64/liblorelib.dylib',
+                  'Plugins/macOS/arm64/liblorelib.dylib.meta',
+              ]
+              missing = [r for r in required if r not in names]
+              assert not missing, f'Missing from bundle: {missing}'
+              print('Verified all 3 platform binaries and .meta files present.')
+          "
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.meta.outputs.zip_name }}
+            dist/${{ steps.meta.outputs.zip_name }}.sha256

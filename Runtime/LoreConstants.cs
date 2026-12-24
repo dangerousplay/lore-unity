@@ -105,4 +105,33 @@ namespace Lore.Unity
         public const string ShelfFilesFolderName = "files";
         public const string VrcAvatarDescriptorTypeName = "VRC.SDK3.Avatars.Components.VRCAvatarDescriptor";
     }
+
+    public static class LoreNativeRuntimeConstants
+    {
+        public const string DefaultVersion = "0.15.0";
+        public const string DefaultNuGetBaseUrl = "https://api.nuget.org/v3-flatcontainer";
+        public const string PackageIdPrefix = "LoreVcs.runtime.";
+
+        public const string RidWinX64 = "win-x64";
+        public const string RidLinuxX64 = "linux-x64";
+        public const string RidOsxArm64 = "osx-arm64";
+
+        public const string BinaryWin = "lorelib.dll";
+        public const string BinaryLinux = "liblorelib.so";
+        public const string BinaryMac = "liblorelib.dylib";
+
+        public const string PluginRelDirWin = "Plugins/x86_64";
+        public const string PluginRelDirLinux = "Plugins/Linux/x86_64";
+        public const string PluginRelDirMac = "Plugins/macOS/arm64";
+
+        public const string PluginRelPathWin = "Plugins/x86_64/lorelib.dll";
+        public const string PluginRelPathLinux = "Plugins/Linux/x86_64/liblorelib.so";
+        public const string PluginRelPathMac = "Plugins/macOS/arm64/liblorelib.dylib";
+
+        public const string VersionManifestRelPath = "tools/lore-version.json";
+        public const string CacheEnvVar = "LORE_UNITY_RUNTIME_CACHE";
+        public const string AssetsFallbackRootRel = "Assets/Plugins/LoreVcs";
+        public const string PartExtension = ".part";
+        public const string UserAgent = "com.lore.unity/0.2.0";
+    }
 }

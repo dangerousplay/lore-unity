@@ -34,4 +34,8 @@ LIN_DIR="$(fetch_pkg LoreVcs.runtime.linux-x64)"
 mkdir -p "$REPO_ROOT/Plugins/Linux/x86_64"
 cp -f "$LIN_DIR"/runtimes/linux-x64/native/* "$REPO_ROOT/Plugins/Linux/x86_64/"
 
+MAC_DIR="$(fetch_pkg LoreVcs.runtime.osx-arm64)"
+mkdir -p "$REPO_ROOT/Plugins/macOS/arm64"
+cp -f "$MAC_DIR"/runtimes/osx-arm64/native/* "$REPO_ROOT/Plugins/macOS/arm64/"
+
 echo "Done fetching LoreVcs native runtimes v$VERSION."

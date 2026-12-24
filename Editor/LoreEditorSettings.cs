@@ -14,6 +14,7 @@ namespace Lore.Unity.Editor
         public bool autoLiveReloadAssist = true;
         public float liveReloadDebounceSeconds = 0.75f;
         public bool reloadAvatarOnBranchSwitch = true;
+        public bool autoDownloadNativeRuntime = true;
         public int maxDiffLines = 5000;
         public string externalDiffToolPath = string.Empty;
         public string externalMergeToolPath = string.Empty;

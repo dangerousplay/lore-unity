@@ -1,36 +1,52 @@
 ---
 title: Installation
-description: Set up com.lore.unity on Windows (win-x64) and Linux (linux-x64) for Unity 2022.3.22f1 / VCC.
+description: Zero-setup installation for com.lore.unity on Windows (.dll), Linux (.so), and macOS Apple Silicon (.dylib) for Unity 2022.3.22f1 / VCC.
 ---
 
-## 1. Fetch Native `lorelib` Runtimes
+## 1. Install the Package (No Terminal Commands Required)
 
-Native binaries are pinned in `tools/lore-version.json` (`0.15.0`) and installed as **Editor-only** plugins so they are never bundled into VRChat avatar uploads.
+Choose either option — both deliver **Editor-only** `lorelib` `0.15.0` native runtimes so VRChat avatar uploads never include native VCS binaries.
 
-### Windows (PowerShell)
+### Option A — Pre-Bundled Release / VCC Package (All Platforms Included)
+
+Download **`com.lore.unity-0.2.0.zip`** from [GitHub Releases](https://github.com/dangerousplay/lore-unity/releases) or add `vpm.json` to VRChat Creator Companion (VCC).
+
+Every release bundle already includes all three Editor-only native libraries and their Unity `.meta` files:
+
+| Platform | Binary | Path inside package |
+| --- | --- | --- |
+| Windows x64 (`win-x64`) | `lorelib.dll` | `Plugins/x86_64/lorelib.dll` |
+| Linux x64 (`linux-x64`) | `liblorelib.so` | `Plugins/Linux/x86_64/liblorelib.so` |
+| macOS ARM64 (`osx-arm64`) | `liblorelib.dylib` (Rust `cdylib`) | `Plugins/macOS/arm64/liblorelib.dylib` |
+
+*(Intel macOS `osx-x64` is not currently published upstream by `LoreVcs`.)*
+
+### Option B — UPM Git URL / Source Install (Automatic Download Inside Unity)
+
+1. In Unity `2022.3.22f1`, open **Window → Package Manager → `+` → Add package from git URL…** (or **Add package from disk…** → select `package.json`).
+2. When the Editor finishes importing, **`LoreNativeBootstrap`** automatically checks for the matching `lorelib` binary (`lorelib.dll`, `liblorelib.so`, or `liblorelib.dylib`) and downloads it from NuGet into your user cache (and into the plugin folder when writable).
+3. You can also trigger, verify, or disable auto-download anytime from **`Window → Lore VCS → Install or Update Native Runtime`** or the **Native Runtime (`lorelib`)** section in **Settings / Agent**.
+
+> **Offline / air-gapped machines?** Click **`Import Local Binary / .nupkg…`** directly inside the Lore VCS setup banner (or **Settings / Agent**) to import a local `.dll`, `.so`, `.dylib`, or `LoreVcs.runtime.*.nupkg` file.
+
+### Option C — Manual CLI Fetch Scripts (Optional / CI)
+
+Developers and CI pipelines can still pre-populate `Plugins/` directly:
 
 ```powershell
+# Windows (PowerShell)
 .\tools\fetch-native-runtimes.ps1
 ```
 
-Installs `lorelib.dll` into `Plugins/x86_64/`.
-
-### Linux
-
 ```bash
+# Linux / macOS
 chmod +x ./tools/fetch-native-runtimes.sh
 ./tools/fetch-native-runtimes.sh
 ```
 
-Installs `liblorelib.so` into `Plugins/Linux/x86_64/`.
-
-## 2. Install in Unity 2022.3.22f1 / VCC
-
-- **From disk (UPM):** Unity Package Manager → **Add package from disk…** → select `package.json`.
-- **Via VCC:** Add `vpm.json` as a custom repository listing for `com.lore.unity`.
 - **JSON dependency:** `com.unity.nuget.newtonsoft-json` `3.2.1` is declared automatically in `package.json`.
 
-## 3. Initialize or Connect a Lore Repository
+## 2. Initialize or Connect a Lore Repository
 
 Unlike Git, Lore initializes repositories with `lore repository create` (creating `.lore/` and `.lore/config.toml`):
 
@@ -47,11 +63,11 @@ lore repository config get remote_url
 
 See [Repository Setup & Remotes](/docs/repository-setup) for cloning, `.lore/config.toml` editing, `lore repository info`, and programmatic C# initialization via `LoreNativeClient`.
 
-## 4. Open the Window
+## 3. Open the Window
 
 Go to **`Window → Lore VCS (VRChat)`**, or press **`Window → Lore VCS → Quick Switch Branch...`** for the compact branch switcher.
 
-## 5. Recommended `.loreignore` for Unity
+## 4. Recommended `.loreignore` for Unity
 
 Add Unity&apos;s generated folders to `.loreignore` at your repository root so status scans stay fast and clean:
 

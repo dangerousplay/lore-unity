@@ -4,7 +4,7 @@ export default function HomePage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-6 py-24 text-center">
       <div className="mb-4 inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium opacity-80">
-        com.lore.unity v0.2.0 · Unity 2022.3.22f1 · Windows &amp; Linux
+        com.lore.unity v0.2.0 · Unity 2022.3.22f1 · Win (.dll) · Linux (.so) · macOS ARM64 (.dylib)
       </div>
       <h1 className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl">
         Lore VCS for Unity &amp; VRChat

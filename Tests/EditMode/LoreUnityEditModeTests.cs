@@ -127,5 +127,18 @@ namespace Lore.Unity.Tests.EditMode
                 try { if (Directory.Exists(tempRepo)) Directory.Delete(tempRepo, true); } catch { }
             }
         }
+
+        [Test]
+        public void NativeRuntimeManager_LoadsManifestGeneratesMetaAndResolvesPackageRoot_InUnityEditor()
+        {
+            var manifest = LoreNativeRuntimeManager.LoadManifest(LoreNativeBootstrap.ActivePackageRoot);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(manifest.LoreVcsVersion));
+            Assert.IsNotNull(LoreNativePlatformSpec.MacOsArm64);
+
+            var meta = LoreNativeRuntimeManager.GenerateEditorOnlyPluginMeta("liblorelib.dylib", LoreNativePlatformSpec.MacOsArm64);
+            StringAssert.Contains("CPU: ARM64", meta);
+            StringAssert.Contains("OS: OSX", meta);
+            StringAssert.Contains("Standalone: OSXUniversal\n    second:\n      enabled: 0", meta);
+        }
     }
 }

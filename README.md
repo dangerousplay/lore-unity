@@ -3,7 +3,7 @@
 [![CI (Windows & Linux)](https://github.com/dangerousplay/lore-unity/actions/workflows/ci.yml/badge.svg)](https://github.com/dangerousplay/lore-unity/actions/workflows/ci.yml)
 [![Deploy Docs](https://github.com/dangerousplay/lore-unity/actions/workflows/docs.yml/badge.svg)](https://github.com/dangerousplay/lore-unity/actions/workflows/docs.yml)
 
-Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lore)** version control integration for **Unity 2022.3.22f1** (VRChat's supported Editor), using auto-generated C# 9.0 P/Invoke FFI bindings directly against `lorelib` `0.15.0` on **Windows (`win-x64`)** and **Linux (`linux-x64`)**.
+Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lore)** version control integration for **Unity 2022.3.22f1** (VRChat's supported Editor), using auto-generated C# 9.0 P/Invoke FFI bindings directly against `lorelib` `0.15.0` on **Windows (`lorelib.dll`)**, **Linux (`liblorelib.so`)**, and **macOS Apple Silicon (`liblorelib.dylib` cdylib)**.
 
 **[Read the Documentation →](https://dangerousplay.github.io/lore-unity/)**
 
@@ -11,6 +11,7 @@ Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lor
 
 ## Features
 
+- **Zero-Setup Native Runtimes (`.dll`, `.so`, `.dylib`):** Pre-bundled in GitHub Release / VCC zips and automatically downloaded + cached inside Unity on first launch for UPM installs (with air-gapped local binary / `.nupkg` import).
 - **Native P/Invoke FFI:** Generated `[DllImport(..., CallingConvention.Cdecl)]` bindings straight from `EpicGames/lore`'s `lore-capi/lore.h` (**20 event tags / 19 C API functions**).
 - **Artist-First UI (`Window → Lore VCS (VRChat)`):** Plain-language tabs (**Changes**, **History**, **Asset History**, **Branches**, **Settings / Agent**).
 - **Multi-Branch Commit Graph & 3-Pane History:** Smooth 8-color cubic Bézier branch/merge rails, emerald `HEAD → branch` & slate-blue ref pills, `Author | Date | Hash` columns, live search & branch filter, draggable splitter, asset-type badges (`[TEX]`, `[MESH]`, `[MAT]`, `[ANIM]`, `[PREFAB]`), and **Show in Project (`◎`)**.
@@ -22,20 +23,11 @@ Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lor
 
 ## Quick Start
 
-1. **Fetch native `lorelib` runtimes (Editor-only, excluded from VRChat builds):**
-   ```powershell
-   # Windows (PowerShell)
-   .\tools\fetch-native-runtimes.ps1
-   ```
-   ```bash
-   # Linux
-   chmod +x ./tools/fetch-native-runtimes.sh
-   ./tools/fetch-native-runtimes.sh
-   ```
-2. **Add to Unity 2022.3.22f1 / VCC:**
-   - Unity Package Manager → **Add package from disk…** → select `package.json`.
-   - Or add [`vpm.json`](vpm.json) in VRChat Creator Companion.
-3. **Initialize or connect a Lore repository** (Lore uses `lore repository create`, not `git init`):
+1. **Install in Unity 2022.3.22f1 / VCC (no terminal commands needed):**
+   - **Pre-bundled release / VCC:** Download `com.lore.unity-0.2.0.zip` from [GitHub Releases](https://github.com/dangerousplay/lore-unity/releases) or add [`vpm.json`](vpm.json) in VRChat Creator Companion — includes Editor-only `lorelib.dll`, `liblorelib.so`, and `liblorelib.dylib` ready out of the box.
+   - **UPM Git URL / disk install:** Add `package.json` via Unity Package Manager — **`LoreNativeBootstrap`** automatically downloads, caches, and preloads the matching native library on first launch (with one-click **Import Local Binary / .nupkg…** for offline machines).
+   - *(Optional CLI fallback for CI/dev: `.\tools\fetch-native-runtimes.ps1` or `./tools/fetch-native-runtimes.sh`.)*
+2. **Initialize or connect a Lore repository** (Lore uses `lore repository create`, not `git init`):
    ```bash
    # Offline / local-only repo
    lore --offline repository create
@@ -47,8 +39,8 @@ Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lor
    lore repository config get remote_url
    ```
    See [Repository Setup & Remotes](https://dangerousplay.github.io/lore-unity/docs/repository-setup) for cloning, `.lore/config.toml`, `lore repository info`, and programmatic C# creation.
-4. **Add a `.loreignore`** at your Unity project root ignoring `Library/`, `Temp/`, `Logs/`, `Obj/`, `Build/`, `Builds/`, and `UserSettings/`.
-5. Open **`Window → Lore VCS (VRChat)`**.
+3. **Add a `.loreignore`** at your Unity project root ignoring `Library/`, `Temp/`, `Logs/`, `Obj/`, `Build/`, `Builds/`, and `UserSettings/`.
+4. Open **`Window → Lore VCS (VRChat)`**.
 
 *(Troubleshooting: If Unity 2022.3 on Windows hits `Couldn't open include file 'HLSLSupport.cginc'` under Direct3D 11, launch Unity with `-force-glcore`.)*
 
@@ -56,10 +48,11 @@ Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lor
 
 | Suite | Command | Status |
 | --- | --- | --- |
-| Standalone (.NET 8 + JSON DDT + live MCP HTTP + E2E) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **64 / 64 passed** |
-| Real Unity `2022.3.22f1` EditMode | `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode` | **6 / 6 passed** |
+| Standalone (.NET 8 + JSON DDT + live MCP HTTP + E2E) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **77 / 77 passed** |
+| Real Unity `2022.3.22f1` EditMode | `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode` | **7 / 7 passed** |
+| Pre-Bundled Package Builder | `python3 tools/build-unity-bundle.py` | **96 files, 69.02 MB** (`.dll`, `.so`, `.dylib` + `.meta`) |
 | Companion MCP Server (`ModelContextProtocol` `2.5.0`) | `dotnet build tools/Lore.Unity.McpServer~/Lore.Unity.McpServer.csproj` | **0 errors** |
-| Fumadocs Static Site | `cd docs~ && npm run build` | **10 / 10 pages exported** |
+| Fumadocs Static Site | `cd docs~ && npm run build` | **11 / 11 pages exported** |
 
 ## License
 
