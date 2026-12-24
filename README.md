@@ -7,6 +7,8 @@ Artist-friendly and AI-agent/MCP-ready **[Lore](https://github.com/EpicGames/lor
 
 **[Read the Documentation →](https://dangerousplay.github.io/lore-unity/)**
 
+*The docs site includes an interactive **click-to-zoom lightbox** on every screenshot (scroll, double-click, drag to pan) plus a **48-second Unity 2022.3.22f1 showcase video** edited in FilmCraft featuring Felix Feline live texture diffs and branch switching.*
+
 ![Lore VCS Commit Graph and Side-by-Side Diff for Felix Feline inside Unity 2022.3.22f1](docs~/public/screenshots/history-commit-inspector.png)
 
 ![Felix Feline VRChat avatar in Unity Scene View beside Lore VCS Before/After texture diff](docs~/public/screenshots/felix-texture-diff-editor.png)

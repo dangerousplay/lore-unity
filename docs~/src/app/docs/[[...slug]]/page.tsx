@@ -7,6 +7,8 @@ import {
 } from 'fumadocs-ui/page';
 import { notFound } from 'next/navigation';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
+import { ZoomableImage } from '@/components/ZoomableImage';
+import { ShowcaseVideo } from '@/components/ShowcaseVideo';
 
 export default async function Page(props: {
   params: Promise<{ slug?: string[] }>;
@@ -44,8 +46,9 @@ export default async function Page(props: {
               } else if (rawSrc && typeof rawSrc === 'object' && typeof rawSrc.src === 'string') {
                 resolvedSrc = rawSrc.src;
               }
-              return <img {...rest} src={resolvedSrc} className={rest.className ?? 'rounded-lg border'} />;
+              return <ZoomableImage src={resolvedSrc} alt={rest.alt} className={rest.className ?? 'rounded-lg border'} />;
             },
+            ShowcaseVideo,
           }}
         />
       </DocsBody>
