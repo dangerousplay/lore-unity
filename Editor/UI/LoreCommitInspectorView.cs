@@ -8,10 +8,10 @@ using UnityEngine;
 namespace Lore.Unity.Editor
 {
     /// <summary>
-    /// IntelliJ-style Commit Details &amp; Changed Files pane shown in the bottom-left of the History tab:
-    /// - Compact commit summary card (title, author, date, Copy Hash, Preview Avatar at Commit)
-    /// - Searchable/filterable list of changed files with IntelliJ status colors &amp; asset-type tags
-    /// - Ping in Project (@) and Asset History (H) actions
+    /// Lore VCS Commit Details &amp; Changed Files pane shown in the bottom-left of the History tab:
+    /// - Compact commit summary card (title, author, date, Preview Avatar at Commit, Rollback to Commit, Copy Hash)
+    /// - Searchable/filterable list of changed files with color-coded statuses &amp; asset-type tags
+    /// - Ping in Project (◎) and Asset History (H) actions
     /// </summary>
     public sealed class LoreCommitInspectorView
     {
@@ -37,7 +37,8 @@ namespace Lore.Unity.Editor
             LoreRevisionInfo? revision,
             Action<string, string?, string?> onSelectFileDiff,
             Action<string> onShowAssetHistory,
-            Action<LoreRevisionInfo>? onPreviewAvatarAtCommit = null)
+            Action<LoreRevisionInfo>? onPreviewAvatarAtCommit = null,
+            Action<LoreRevisionInfo>? onRollbackToCommit = null)
         {
             if (revision == null)
             {
@@ -45,7 +46,7 @@ namespace Lore.Unity.Editor
                 return;
             }
 
-            DrawCommitHeaderCard(revision, onPreviewAvatarAtCommit);
+            DrawCommitHeaderCard(revision, onPreviewAvatarAtCommit, onRollbackToCommit);
             DrawFilterToolbar(revision.ChangedFiles);
 
             _filesScroll = EditorGUILayout.BeginScrollView(_filesScroll, GUILayout.ExpandHeight(true));
@@ -109,7 +110,10 @@ namespace Lore.Unity.Editor
             EditorGUILayout.EndScrollView();
         }
 
-        private static void DrawCommitHeaderCard(LoreRevisionInfo revision, Action<LoreRevisionInfo>? onPreviewAvatarAtCommit)
+        private static void DrawCommitHeaderCard(
+            LoreRevisionInfo revision,
+            Action<LoreRevisionInfo>? onPreviewAvatarAtCommit,
+            Action<LoreRevisionInfo>? onRollbackToCommit)
         {
             var added = 0;
             var edited = 0;
@@ -148,6 +152,17 @@ namespace Lore.Unity.Editor
                 EditorGUIUtility.systemCopyBuffer = revision.Signature;
             }
             EditorGUILayout.EndHorizontal();
+
+            if (onRollbackToCommit != null)
+            {
+                var prevBg = GUI.backgroundColor;
+                GUI.backgroundColor = new Color(0.92f, 0.56f, 0.24f, 1f);
+                if (GUILayout.Button("Rollback to Commit", EditorStyles.miniButton))
+                {
+                    onRollbackToCommit(revision);
+                }
+                GUI.backgroundColor = prevBg;
+            }
 
             EditorGUILayout.EndVertical();
         }

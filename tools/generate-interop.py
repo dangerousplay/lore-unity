@@ -72,6 +72,7 @@ def main() -> int:
         "LORE_EVENT_END",
         "LORE_EVENT_BRANCH_LIST_ENTRY",
         "LORE_EVENT_BRANCH_PUSH",
+        "LORE_EVENT_BRANCH_RESET",
         "LORE_EVENT_BRANCH_SWITCH_BEGIN",
         "LORE_EVENT_BRANCH_SWITCH_END",
         "LORE_EVENT_FILE_DIFF",
@@ -115,6 +116,7 @@ def main() -> int:
         "lore_revision_diff",
         "lore_branch_list",
         "lore_branch_create",
+        "lore_branch_reset",
         "lore_branch_switch",
         "lore_branch_push",
     ]
@@ -472,6 +474,13 @@ namespace Lore.Unity.Interop
     }}
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct LoreBranchResetArgs
+    {{
+        public LoreString Revision;
+        public LoreString Branch;
+    }}
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct LoreBranchSwitchArgs
     {{
         public LoreString Branch;
@@ -736,6 +745,12 @@ namespace Lore.Unity.Interop
         public static extern int lore_branch_create(
             ref LoreGlobalArgs globals,
             ref LoreBranchCreateArgs args,
+            LoreEventCallbackConfig callback);
+
+        [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int lore_branch_reset(
+            ref LoreGlobalArgs globals,
+            ref LoreBranchResetArgs args,
             LoreEventCallbackConfig callback);
 
         [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]

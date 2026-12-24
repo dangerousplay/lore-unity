@@ -43,6 +43,7 @@ namespace Lore.Unity.Tests
         public Task<IReadOnlyList<LoreAssetHistoryEntry>> GetFileHistoryAsync(string repo, string path, string? branch = null, string? revision = null, int limit = 50, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<LoreAssetHistoryEntry>>(Array.Empty<LoreAssetHistoryEntry>());
         public Task<LorePushResult> PushBranchAsync(string repo, string? branch = null, bool fastForwardMerge = false, CancellationToken ct = default) => Task.FromResult(new LorePushResult { Success = true });
         public Task<LoreOperationResult> ExportFileAtRevisionAsync(string repo, string path, string? revision, string outputFilePath, CancellationToken ct = default) => Task.FromResult(LoreOperationResult.Ok(outputFilePath));
+        public Task<LoreOperationResult> ResetBranchAsync(string repo, string revision, string? branch = null, CancellationToken ct = default) => Task.FromResult(LoreOperationResult.Ok($"reset:{revision}"));
 
         public Task<LoreOperationResult> SwitchBranchAsync(string repo, LoreBranchSwitchOptions options, CancellationToken ct = default)
         {

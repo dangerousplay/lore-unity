@@ -5,7 +5,7 @@ description: Visual VRChat avatar workflows starring Felix Feline — texture di
 
 This guide walks through an everyday VRChat avatar session using **Felix Feline** — no Git commands or external diff tools required. Click any screenshot to zoom in and pan around the UI.
 
-<ShowcaseVideo title="Live Unity 2022.3.22f1 Tour — Felix Feline Texture Diff, Swipe, Commit Graph &amp; Live Reload" />
+<ShowcaseVideo title="Live 1440p Unity Tour — Felix Feline Edit, Commit, Texture Diff, Rollback &amp; Reload" />
 
 ## 1. Spot Texture Repaints Before Saving (Before / After)
 
@@ -29,7 +29,15 @@ Need to catch subtle hue shifts or stray pixels across a 1K–4K UV atlas? Switc
 
 ![Pixel Diff heatmap highlighting 70.7% changed pixels on Felix Feline coat texture](/screenshots/texture-diff-coat-pixel.png)
 
-## 3. Experiment Fearlessly with WIP Shelves
+## 3. Change, Save Checkpoint, Revert & Rollback
+
+When you finish an eye repaint or shader tweak in the **Changes** tab:
+
+- **Stage All / Revert All** (or per-file **Stage** / **Revert**): Stage what you want to keep, or discard an unwanted local edit back to your latest checkpoint with `lore_file_reset`.
+- **Save Checkpoint:** Enter a plain-language message (e.g., *&ldquo;Paint Felix glacial cyan eyes &amp; fur gloss&rdquo;*) and click **Save Checkpoint** (or **Save &amp; Upload**). History updates automatically with the new commit at the top of the graph.
+- **Rollback to Commit:** Select any earlier commit in **History** and click the amber **`Rollback to Commit`** button to rewind the branch pointer via native `lore_branch_reset`, sync your working files, refresh `AssetDatabase`, and reload Felix live in Scene View.
+
+## 4. Experiment Fearlessly with WIP Shelves
 
 Working on a shader tweak or lighting test on `Felix_Body.mat` when a friend asks to compare another outfit?
 
@@ -39,7 +47,7 @@ Working on a shader tweak or lighting test on `Felix_Body.mat` when a friend ask
 
 ![Changes tab showing Felix Feline material diff and saved WIP shelf](/screenshots/changes-tab.png)
 
-## 4. Switch Avatar Looks & Auto-Reload Felix
+## 5. Switch Avatar Looks & Auto-Reload Felix
 
 Dock **Lore VCS** beside your Scene View to keep **Felix Feline** in frame while browsing **`glacial-look`**, **`main`**, and **`crimson-comfy`**. Pick any checkpoint to inspect its files or click **`Preview Avatar at Commit`** to test an older look right on your avatar.
 

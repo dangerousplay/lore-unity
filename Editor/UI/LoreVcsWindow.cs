@@ -293,6 +293,23 @@ namespace Lore.Unity.Editor
             }
             else
             {
+                var hasUnstaged = entries.Any(e => !e.IsStaged);
+                EditorGUILayout.BeginHorizontal();
+                GUI.enabled = !_isBusy && hasUnstaged;
+                if (GUILayout.Button("Stage All", EditorStyles.miniButton, GUILayout.Width(72)))
+                {
+                    StageAllAsync();
+                }
+                GUI.enabled = !_isBusy;
+                if (GUILayout.Button("Revert All", EditorStyles.miniButton, GUILayout.Width(72)))
+                {
+                    RevertAllAsync(skipConfirm: false);
+                }
+                GUI.enabled = true;
+                GUILayout.FlexibleSpace();
+                GUILayout.Label($"{entries.Count} file(s)", EditorStyles.miniLabel);
+                EditorGUILayout.EndHorizontal();
+
                 const int maxVisible = 200;
                 var visibleCount = Math.Min(entries.Count, maxVisible);
                 for (var i = 0; i < visibleCount; i++)
@@ -308,13 +325,17 @@ namespace Lore.Unity.Editor
                     };
                     var fileName = System.IO.Path.GetFileName(entry.Path);
                     var content = new GUIContent($"{badge} {fileName}", entry.Path);
-                    if (GUILayout.Button(content, EditorStyles.miniButton, GUILayout.ExpandWidth(true), GUILayout.MinWidth(80)))
+                    if (GUILayout.Button(content, EditorStyles.miniButton, GUILayout.ExpandWidth(true), GUILayout.MinWidth(60)))
                     {
                         LoadDiffAsync(entry.Path, null, null);
                     }
-                    if (GUILayout.Button(entry.IsStaged ? "Unstage" : "Stage", EditorStyles.miniButton, GUILayout.Width(58)))
+                    if (GUILayout.Button(entry.IsStaged ? "Unstage" : "Stage", EditorStyles.miniButton, GUILayout.Width(54)))
                     {
                         ToggleStageAsync(entry);
+                    }
+                    if (GUILayout.Button("Revert", EditorStyles.miniButton, GUILayout.Width(48)))
+                    {
+                        RevertFileAsync(entry, skipConfirm: false);
                     }
                     EditorGUILayout.EndHorizontal();
                 }
@@ -360,7 +381,7 @@ namespace Lore.Unity.Editor
             }
             EditorGUILayout.EndVertical();
 
-            // Right: IntelliJ-style diff preview
+            // Right: Lore VCS diff preview
             EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
             _changesDiffView.Draw(_selectedDiff, LoreEditorSettings.Current.externalDiffToolPath);
             EditorGUILayout.EndVertical();
@@ -372,7 +393,7 @@ namespace Lore.Unity.Editor
             var availableHeight = Mathf.Max(300f, position.height - 170f);
             var topHeight = Mathf.Clamp(availableHeight * _historySplitRatio, 150f, availableHeight - 150f);
 
-            // Top pane: full-width IntelliJ Commit Graph & Log table
+            // Top pane: full-width Lore VCS Commit Graph & Log table
             _commitGraphView.Draw(
                 _commitGraph,
                 _branches,
@@ -414,7 +435,7 @@ namespace Lore.Unity.Editor
                 e.Use();
             }
 
-            // Bottom pane: Commit Files (left) | IntelliJ Side-by-Side Diff Viewer (right)
+            // Bottom pane: Commit Files (left) | Side-by-Side Diff Viewer (right)
             EditorGUILayout.BeginHorizontal(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
 
             EditorGUILayout.BeginVertical(GUILayout.Width(330), GUILayout.ExpandHeight(true));
@@ -427,7 +448,8 @@ namespace Lore.Unity.Editor
                     _activeTab = Tab.AssetHistory;
                     RefreshAssetHistoryAsync(path);
                 },
-                PreviewAvatarAtCommitAsync);
+                PreviewAvatarAtCommitAsync,
+                rev => RollbackToCommitAsync(rev, skipConfirmation: false));
             EditorGUILayout.EndVertical();
 
             EditorGUILayout.BeginVertical(GUILayout.ExpandHeight(true), GUILayout.ExpandWidth(true));
@@ -842,6 +864,149 @@ namespace Lore.Unity.Editor
             RefreshStatusAsync(scan: false);
         }
 
+        private async void StageAllAsync()
+        {
+            if (_client == null || _status == null) return;
+            var unstaged = _status.Entries.Where(e => !e.IsStaged).Select(e => e.Path).ToList();
+            if (unstaged.Count == 0) return;
+
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin("Stage All", $"Staging {unstaged.Count} file(s)...");
+            try
+            {
+                var res = await _client.StageAsync(repo, unstaged);
+                _bannerMessage = res.Success ? $"Staged {unstaged.Count} file(s)." : (res.ErrorMessage ?? "Stage all failed.");
+                _progress.Complete(res.Success, _bannerMessage, res.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: false);
+            }
+        }
+
+        private async void RevertFileAsync(LoreStatusEntry entry, bool skipConfirm)
+        {
+            if (_client == null) return;
+            if (!skipConfirm && !EditorUtility.DisplayDialog(
+                "Revert Uncommitted Change",
+                $"Discard local changes to '{entry.Path}' and restore the latest checkpoint version?",
+                "Revert",
+                "Cancel"))
+            {
+                return;
+            }
+
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin("Revert File", $"Restoring '{System.IO.Path.GetFileName(entry.Path)}'...");
+            try
+            {
+                var res = await _client.ResetAsync(repo, new[] { entry.Path });
+                _bannerMessage = res.Success ? $"Reverted {System.IO.Path.GetFileName(entry.Path)}." : (res.ErrorMessage ?? "Revert failed.");
+                if (res.Success)
+                {
+                    AssetDatabase.Refresh();
+                }
+                _progress.Complete(res.Success, _bannerMessage, res.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: true);
+            }
+        }
+
+        private async void RevertAllAsync(bool skipConfirm)
+        {
+            if (_client == null || _status == null || _status.Entries.Count == 0) return;
+            var paths = _status.Entries.Select(e => e.Path).ToList();
+            if (!skipConfirm && !EditorUtility.DisplayDialog(
+                "Revert All Uncommitted Changes",
+                $"Discard all {paths.Count} uncommitted change(s) and restore the latest checkpoint?",
+                "Revert All",
+                "Cancel"))
+            {
+                return;
+            }
+
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin("Revert All", $"Restoring {paths.Count} file(s)...");
+            try
+            {
+                var res = await _client.ResetAsync(repo, paths);
+                _bannerMessage = res.Success ? $"Reverted {paths.Count} file(s)." : (res.ErrorMessage ?? "Revert all failed.");
+                if (res.Success)
+                {
+                    AssetDatabase.Refresh();
+                }
+                _progress.Complete(res.Success, _bannerMessage, res.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: true);
+            }
+        }
+
+        private async void RollbackToCommitAsync(LoreRevisionInfo revision, bool skipConfirmation)
+        {
+            if (_client == null || _orchestrator == null) return;
+            var branchName = !string.IsNullOrEmpty(_status?.Branch) ? _status!.Branch : revision.Branch;
+            if (string.IsNullOrEmpty(branchName)) return;
+
+            var msgPreview = string.IsNullOrWhiteSpace(revision.Message) ? revision.ShortSignature : revision.Message;
+            if (!skipConfirmation && !EditorUtility.DisplayDialog(
+                "Rollback Branch to Commit",
+                $"Reset branch '{branchName}' to {revision.ShortSignature} (\"{msgPreview}\") and reload working files?",
+                "Rollback",
+                "Cancel"))
+            {
+                return;
+            }
+
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin($"Rollback → {revision.ShortSignature}", $"Resetting '{branchName}'...");
+            try
+            {
+                var resetRes = await _client.ResetBranchAsync(repo, revision.Signature, branchName);
+                if (!resetRes.Success)
+                {
+                    _bannerMessage = resetRes.ErrorMessage ?? "Branch rollback failed.";
+                    _progress.Complete(false, _bannerMessage, resetRes.ErrorMessage);
+                    return;
+                }
+
+                _progress.Report($"Syncing files and reloading avatar on '{branchName}'...", 0.6f);
+                var report = await _orchestrator.SwitchAndReloadAsync(
+                    repo,
+                    new LoreBranchSwitchOptions
+                    {
+                        Branch = branchName,
+                        LocalOnly = true,
+                        ResetLocalChanges = true
+                    },
+                    reloadAvatar: LoreEditorSettings.Current.reloadAvatarOnBranchSwitch,
+                    saveUnsavedScenes: true);
+
+                _selectedRevision = null;
+                _bannerMessage = report.Success
+                    ? $"Rolled back '{branchName}' to {revision.ShortSignature}: {report.AvatarReload?.Summary ?? "Working tree synced."}"
+                    : (report.ErrorMessage ?? "Rollback synced with errors.");
+                _progress.Complete(report.Success, _bannerMessage, report.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: false);
+                RefreshBranchesAsync();
+                RefreshHistoryAsync();
+            }
+        }
+
         private async void CommitAsync(bool pushAfter)
         {
             if (_client == null) return;
@@ -877,6 +1042,7 @@ namespace Lore.Unity.Editor
             {
                 _isBusy = false;
                 RefreshStatusAsync(scan: false);
+                RefreshHistoryAsync();
             }
         }
 

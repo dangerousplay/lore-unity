@@ -48,7 +48,7 @@ export default function HomePage() {
         </div>
       </div>
       <div className="mt-10 w-full max-w-5xl text-left">
-        <ShowcaseVideo title="Live Unity 2022.3.22f1 Showcase — Felix Feline Texture Diff, Commit Graph &amp; Avatar Reload" />
+        <ShowcaseVideo title="Live 1440p Unity Showcase — Felix Feline Edit, Commit, Texture Diff, Rollback &amp; Reload" />
       </div>
       <div className="mt-8 grid w-full max-w-5xl grid-cols-1 gap-6 text-left sm:grid-cols-2">
         <div className="group overflow-hidden rounded-xl border bg-fd-card shadow-sm transition hover:border-fd-primary">

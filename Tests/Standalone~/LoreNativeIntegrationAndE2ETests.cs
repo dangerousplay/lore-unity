@@ -170,5 +170,75 @@ namespace Lore.Unity.Tests
                 try { if (Directory.Exists(tempRepo)) Directory.Delete(tempRepo, true); } catch { }
             }
         }
+
+        [Fact]
+        public async Task Change_Stage_Commit_And_Rollback_RestoresPreviousRevisionAndBytes()
+        {
+            using var client = new LoreNativeClient(offline: true);
+            Assert.True(client.IsNativeAvailable, client.AvailabilityDiagnostic);
+
+            var tempRepo = Path.Combine(Path.GetTempPath(), "lore_rollback_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempRepo);
+            try
+            {
+                var createRes = await client.CreateRepositoryAsync(tempRepo, "Rollback Test Repo");
+                Assert.True(createRes.Success, createRes.ErrorMessage);
+
+                var matRel = "Assets/Materials/Body.mat";
+                var matFull = Path.Combine(tempRepo, "Assets", "Materials", "Body.mat");
+                Directory.CreateDirectory(Path.GetDirectoryName(matFull)!);
+
+                const string v1 = "_Glossiness: 0.14\n_Metallic: 0.0\n";
+                const string v2 = "_Glossiness: 0.32\n_Metallic: 0.08\n";
+
+                await File.WriteAllTextAsync(matFull, v1);
+                Assert.True((await client.StageAsync(tempRepo, new[] { matRel })).Success);
+                Assert.True((await client.CommitAsync(tempRepo, "Base look v1")).Success);
+
+                var st1 = await client.GetStatusAsync(tempRepo, scan: true);
+                Assert.True(st1.Success, st1.ErrorMessage);
+                var branch = st1.Branch;
+                var rev1 = st1.Revision;
+                Assert.False(string.IsNullOrEmpty(rev1));
+
+                // Change -> Stage -> Commit v2
+                await File.WriteAllTextAsync(matFull, v2);
+                Assert.True((await client.StageAsync(tempRepo, new[] { matRel })).Success);
+                Assert.True((await client.CommitAsync(tempRepo, "Polish look v2")).Success);
+
+                var st2 = await client.GetStatusAsync(tempRepo, scan: true);
+                Assert.True(st2.Success, st2.ErrorMessage);
+                var rev2 = st2.Revision;
+                Assert.NotEqual(rev1, rev2);
+                Assert.Equal(v2, await File.ReadAllTextAsync(matFull));
+
+                // Rollback branch pointer to rev1 and sync working tree
+                var resetBranch = await client.ResetBranchAsync(tempRepo, rev1, branch);
+                Assert.True(resetBranch.Success, resetBranch.ErrorMessage);
+
+                var switchSync = await client.SwitchBranchAsync(tempRepo, new LoreBranchSwitchOptions
+                {
+                    Branch = branch,
+                    LocalOnly = true,
+                    ResetLocalChanges = true
+                });
+                Assert.True(switchSync.Success, switchSync.ErrorMessage);
+
+                Assert.Equal(v1, await File.ReadAllTextAsync(matFull));
+
+                var stAfter = await client.GetStatusAsync(tempRepo, scan: true);
+                Assert.True(stAfter.Success, stAfter.ErrorMessage);
+                Assert.Equal(rev1, stAfter.Revision);
+                Assert.Empty(stAfter.Entries);
+
+                var histAfter = await client.GetHistoryAsync(tempRepo, branch, limit: 10);
+                Assert.NotEmpty(histAfter);
+                Assert.Equal(rev1, histAfter[0].Signature);
+            }
+            finally
+            {
+                try { if (Directory.Exists(tempRepo)) Directory.Delete(tempRepo, true); } catch { }
+            }
+        }
     }
 }

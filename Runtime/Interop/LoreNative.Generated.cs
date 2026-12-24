@@ -20,6 +20,7 @@ namespace Lore.Unity.Interop
         END = 5,
         BRANCH_LIST_ENTRY = 15,
         BRANCH_PUSH = 65,
+        BRANCH_RESET = 76,
         BRANCH_SWITCH_BEGIN = 77,
         BRANCH_SWITCH_END = 78,
         FILE_DIFF = 81,
@@ -367,6 +368,13 @@ namespace Lore.Unity.Interop
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct LoreBranchResetArgs
+    {
+        public LoreString Revision;
+        public LoreString Branch;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct LoreBranchSwitchArgs
     {
         public LoreString Branch;
@@ -631,6 +639,12 @@ namespace Lore.Unity.Interop
         public static extern int lore_branch_create(
             ref LoreGlobalArgs globals,
             ref LoreBranchCreateArgs args,
+            LoreEventCallbackConfig callback);
+
+        [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int lore_branch_reset(
+            ref LoreGlobalArgs globals,
+            ref LoreBranchResetArgs args,
             LoreEventCallbackConfig callback);
 
         [DllImport(LoreLibraryLoader.LibraryName, CallingConvention = CallingConvention.Cdecl)]

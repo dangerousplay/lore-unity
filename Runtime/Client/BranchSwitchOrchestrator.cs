@@ -109,8 +109,7 @@ namespace Lore.Unity
                 LoreOperationResult switchResult;
                 try
                 {
-                    switchResult = await _client.SwitchBranchAsync(repositoryPath, options, cancellationToken)
-                        .ConfigureAwait(false);
+                    switchResult = await _client.SwitchBranchAsync(repositoryPath, options, cancellationToken);
                 }
                 finally
                 {

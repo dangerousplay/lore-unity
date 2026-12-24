@@ -1,4 +1,4 @@
-export function ShowcaseVideo({ title = 'Lore VCS in Unity 2022.3.22f1 — Felix Feline Feature Tour' }: { title?: string }) {
+export function ShowcaseVideo({ title = 'Lore VCS in Unity 2022.3.22f1 (1440p) — Edit, Commit, Diff, Rollback & Reload' }: { title?: string }) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
   return (
     <figure className="my-6 overflow-hidden rounded-xl border bg-fd-card shadow-lg">

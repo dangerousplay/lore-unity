@@ -628,6 +628,60 @@ namespace Lore.Unity
             }, cancellationToken);
         }
 
+        public Task<LoreOperationResult> ResetBranchAsync(
+            string repositoryPath,
+            string revision,
+            string? branch = null,
+            CancellationToken cancellationToken = default)
+        {
+            EnsureReady();
+            if (!_available) return Task.FromResult(LoreOperationResult.Fail(_diagnostic ?? "Lore native library unavailable.", "NATIVE_UNAVAILABLE"));
+            if (string.IsNullOrWhiteSpace(revision))
+            {
+                return Task.FromResult(LoreOperationResult.Fail("Target revision is required for branch rollback.", "INVALID_REVISION"));
+            }
+
+            return Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var scope = new NativeCallScope();
+                var globals = CreateGlobals(scope, repositoryPath);
+                var args = new LoreBranchResetArgs
+                {
+                    Revision = scope.AllocString(revision),
+                    Branch = string.IsNullOrEmpty(branch) ? default : scope.AllocString(branch!)
+                };
+
+                int completeStatus = 0;
+                string? errorMsg = null;
+
+                var rc = InvokeWithCallback(
+                    cb => LoreNative.lore_branch_reset(ref globals, ref args, cb),
+                    (tag, payload) =>
+                    {
+                        if (tag == LoreEventTag.COMPLETE)
+                        {
+                            var data = Marshal.PtrToStructure<LoreCompleteEventData>(payload);
+                            completeStatus = data.Status;
+                            if (data.Status != 0)
+                            {
+                                errorMsg = data.Error.Message.ToManagedString();
+                            }
+                        }
+                    });
+
+                if (rc != 0 || completeStatus != 0)
+                {
+                    var code = rc != 0 ? rc : completeStatus;
+                    return LoreOperationResult.Fail(
+                        string.IsNullOrEmpty(errorMsg) ? $"lore_branch_reset failed with code {code}." : errorMsg!,
+                        $"LORE_ERR_{code}");
+                }
+
+                return LoreOperationResult.Ok($"Reset branch '{(string.IsNullOrEmpty(branch) ? "current" : branch)}' to {revision.Substring(0, Math.Min(8, revision.Length))}.");
+            }, cancellationToken);
+        }
+
         public Task<IReadOnlyList<LoreAssetHistoryEntry>> GetFileHistoryAsync(
             string repositoryPath,
             string relativePath,

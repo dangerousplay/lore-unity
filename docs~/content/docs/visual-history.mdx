@@ -5,7 +5,7 @@ description: Lore VCS multi-branch commit graph, side-by-side diff viewer, nativ
 
 ## Lore VCS Commit Graph & 3-Pane History
 
-<ShowcaseVideo title="Watch It Live — Felix Feline Texture Diff, Swipe, Pixel Diff &amp; Commit Graph" />
+<ShowcaseVideo title="Watch It Live (1440p) — Edit, Commit, Swipe, Pixel Diff, Rollback &amp; Live Reload" />
 
 The **History** tab uses a **3-pane layout** with a draggable horizontal splitter:
 
@@ -16,7 +16,7 @@ The **History** tab uses a **3-pane layout** with a draggable horizontal splitte
   - **Inline rounded branch/ref pills:** emerald **`HEAD → branch`** for the active branch and slate-blue pills for other branches (`main`, `crimson-comfy`).
   - Keyboard **Up / Down** navigation and click-to-inspect.
 - **Bottom-left — Commit Details & Changed Files:**
-  - Checkpoint message, author, formatted local timestamp, summary counts (`+New ~Edit -Del`), blue **`Preview Avatar at Commit`** button, and **`Copy <shortHash>`**.
+  - Checkpoint message, author, formatted local timestamp, summary counts (`+New ~Edit -Del`), blue **`Preview Avatar at Commit`** button, amber **`Rollback to Commit`** button, and **`Copy <shortHash>`**.
   - Searchable/filterable file list (`All | + | ~ | − | Bin`) with color-coded file statuses (emerald Added, sky-blue Modified, muted gray Deleted, coral Conflicted), **`◎` Show in Project**, and **`H` Asset History**.
   - Directory-only delta entries are filtered out automatically so artists only see real files.
 - **Bottom-right — Side-by-Side Diff Viewer:**
@@ -50,12 +50,12 @@ When you select an image or binary asset (`.png`, `.jpg`, `.jpeg`, `.tga`, `.psd
 
 ![Pixel Diff heatmap on Felix Feline coat texture showing 70.7% pixels changed](/screenshots/texture-diff-coat-pixel.png)
 
-## Easy Avatar Preview at a Particular Commit
+## Easy Avatar Preview & Rollback at a Particular Commit
 
-Want to see how **Felix Feline** looked on an earlier checkpoint without risking your current work?
+Want to see how **Felix Feline** looked on an earlier checkpoint without risking your current work — or rewind the branch back to that checkpoint?
 
 1. Open **`History`** (or dock **Lore VCS** beside your Scene View) and click any commit on the **Commit Graph**.
-2. Click **`Preview Avatar at Commit`** in the Commit Details header card.
+2. Click **`Preview Avatar at Commit`** to test it temporarily (or click the amber **`Rollback to Commit`** button to reset the branch pointer via native `lore_branch_reset`, sync working files, and reload your avatar live).
 3. **`com.lore.unity`** handles the entire workflow safely:
    - Automatically **shelves your uncommitted WIP** under `UserSettings/LoreShelves/` if any local changes exist.
    - Calls `EditorApplication.LockReloadAssemblies()` and switches directly to `branch @ revision` via native `lorelib` P/Invoke.

@@ -73,6 +73,12 @@ namespace Lore.Unity
             LoreBranchSwitchOptions options,
             CancellationToken cancellationToken = default);
 
+        Task<LoreOperationResult> ResetBranchAsync(
+            string repositoryPath,
+            string revision,
+            string? branch = null,
+            CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<LoreAssetHistoryEntry>> GetFileHistoryAsync(
             string repositoryPath,
             string relativePath,
