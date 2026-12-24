@@ -1,0 +1,162 @@
+{
+  "name": "lore-unity-mcp",
+  "version": "0.1.0",
+  "description": "MCP tool manifest for the com.lore.unity Editor bridge (http://127.0.0.1:<port>/mcp).",
+  "tools": [
+    {
+      "name": "lore_status",
+      "description": "Get current Lore repository root, active branch, revision, and changed/staged files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scan": { "type": "boolean", "description": "Scan the working tree for unrecorded changes.", "default": false }
+        }
+      }
+    },
+    {
+      "name": "lore_diff",
+      "description": "Get structured diff for a file (pre-commit against working tree, or between two revisions).",
+      "inputSchema": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "description": "Repository-relative path (forward slashes)." },
+          "sourceRevision": { "type": "string", "description": "Optional source revision signature." },
+          "targetRevision": { "type": "string", "description": "Optional target revision signature." }
+        }
+      }
+    },
+    {
+      "name": "lore_history",
+      "description": "List recent Lore revisions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "branch": { "type": "string" },
+          "limit": { "type": "integer", "default": 25 }
+        }
+      }
+    },
+    {
+      "name": "lore_revision_info",
+      "description": "Inspect metadata and changed file list (delta) for a specific revision.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["revision"],
+        "properties": {
+          "revision": { "type": "string" },
+          "includeDelta": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    {
+      "name": "lore_branch_list",
+      "description": "List Lore branches and identify the active branch.",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "lore_stage",
+      "description": "Stage one or more repository-relative paths for commit.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["paths"],
+        "properties": {
+          "paths": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "name": "lore_unstage",
+      "description": "Unstage one or more repository-relative paths.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["paths"],
+        "properties": {
+          "paths": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    {
+      "name": "lore_commit",
+      "description": "Create a Lore commit/checkpoint from currently staged changes.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": { "type": "string", "description": "Human-readable checkpoint message." }
+        }
+      }
+    },
+    {
+      "name": "lore_branch_switch_and_reload",
+      "description": "Safely switch Lore branches (optionally to a revision) and reload the active VRChat avatar prefab/scene instance. Destructive reset requires confirmReset: true.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["branch"],
+        "properties": {
+          "branch": { "type": "string" },
+          "revision": { "type": "string" },
+          "localOnly": { "type": "boolean", "default": false },
+          "reset": { "type": "boolean", "default": false },
+          "confirmReset": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    {
+      "name": "lore_avatar_reload",
+      "description": "Reload the pinned or active VRChat avatar prefab/scene instance in the open Unity scene.",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "lore_push",
+      "description": "Upload/push the current or specified branch checkpoints to the configured Lore remote.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "branch": { "type": "string" },
+          "fastForwardMerge": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    {
+      "name": "lore_file_history",
+      "description": "List modification history for a specific asset path.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string" },
+          "branch": { "type": "string" },
+          "revision": { "type": "string" },
+          "limit": { "type": "integer", "default": 50 }
+        }
+      }
+    },
+    {
+      "name": "lore_shelf_save",
+      "description": "Backup current uncommitted working changes to a local shelf outside Assets/.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string", "default": "Work in Progress" }
+        }
+      }
+    },
+    {
+      "name": "lore_shelf_list",
+      "description": "List saved uncommitted-change shelves.",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "lore_shelf_apply",
+      "description": "Apply a previously saved uncommitted-change shelf onto the active working tree.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["shelfId"],
+        "properties": {
+          "shelfId": { "type": "string" }
+        }
+      }
+    }
+  ]
+}

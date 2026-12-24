@@ -1,0 +1,23 @@
+---
+title: Overview
+description: Native Lore VCS integration for Unity 2022.3.22f1 (VRChat) on Windows and Linux.
+---
+
+**`com.lore.unity`** brings Epic Games&apos; open-source [Lore](https://github.com/EpicGames/lore) version control system directly into **Unity 2022.3.22f1** — VRChat&apos;s supported Editor version — using auto-generated C# 9.0 P/Invoke FFI bindings against `lorelib` `0.15.0`.
+
+## Highlights
+
+- **Artist-First UI (`Window → Lore VCS (VRChat)`):** Plain-language controls (**Changes**, **History**, **Asset History**, **Branches**, **Settings / Agent**).
+- **Pre-Commit & Revision Diffs:** Colorized unified text diffs with `+added / -removed` line counters and clean binary asset cards for textures, meshes, and `.unitypackage` files.
+- **Uncommitted Changes & WIP Shelves:** Keep edits in place, shelve them safely outside `Assets/` (`UserSettings/LoreShelves/`), and re-apply on any branch.
+- **Branch Switching + VRChat Avatar Reload:** Locks assembly reload, switches branches via native FFI, persists pending reload across domain reloads (`SessionState`), and reloads the pinned/active `VRCAvatarDescriptor` prefab instance.
+- **Live Progress Feedback:** Progress bar with **Start Time**, **End Time**, **Elapsed Duration**, and collapsible activity history.
+- **AI-Agent & MCP Ready:** Opt-in loopback HTTP bridge inside Unity plus an official **`ModelContextProtocol` `2.5.0`** companion stdio server.
+
+## Inside Unity 2022.3.22f1
+
+![Changes and Diff view inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
+
+### Commit Inspector (History Tab)
+
+![Commit Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)

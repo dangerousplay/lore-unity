@@ -1,0 +1,40 @@
+---
+title: MCP & AI Agents
+description: Connect AI coding and avatar agents via the loopback MCP bridge and official ModelContextProtocol 2.5.0 stdio server.
+---
+
+`com.lore.unity` exposes a deterministic, strongly-typed JSON command router (`LoreAgentCommandRouter`) for AI agents.
+
+## Opt-In Loopback Bridge
+
+1. Open **`Settings / Agent`** in `Lore VCS`.
+2. Enable **Loopback MCP** (disabled by default for security) and optionally set a **Bearer Token**.
+3. Click **Start MCP** — Unity listens strictly on `http://127.0.0.1:<port>/mcp/`.
+
+![Settings and MCP tab inside Unity 2022.3.22f1](/screenshots/settings-mcp-tab.png)
+
+## Official `ModelContextProtocol` 2.5.0 Stdio Companion
+
+For MCP hosts that prefer stdio transport, run the companion project at `tools/Lore.Unity.McpServer~/`:
+
+```bash
+LORE_UNITY_MCP_URL="http://127.0.0.1:8765/mcp/" \
+LORE_UNITY_MCP_TOKEN="your-optional-token" \
+dotnet run --project tools/Lore.Unity.McpServer~/Lore.Unity.McpServer.csproj
+```
+
+## Available Tools (`tools/mcp-tools.json`)
+
+| Tool | Description |
+| --- | --- |
+| `lore_status` | Repository root, active branch, revision, and dirty/staged files |
+| `lore_diff` | Pre-commit or revision-to-revision diff |
+| `lore_history` | Recent checkpoints/revisions |
+| `lore_revision_info` | Metadata and changed file delta for a revision |
+| `lore_file_history` | Modification history for a specific asset path |
+| `lore_branch_list` | List branches and active indicator |
+| `lore_stage` / `lore_unstage` | Stage or unstage asset paths |
+| `lore_commit` / `lore_push` | Commit staged changes and upload branch |
+| `lore_shelf_save` / `list` / `apply` | Manage local uncommitted-change shelves |
+| `lore_branch_switch_and_reload` | Safe switch + avatar reload (`reset: true` requires `confirmReset: true`) |
+| `lore_avatar_reload` | Reload the active/pinned VRChat avatar |

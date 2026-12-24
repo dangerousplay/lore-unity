@@ -1,0 +1,8 @@
+[
+  { "input": "Assets\\Avatars\\Neko.prefab", "expected": "Assets/Avatars/Neko.prefab", "isBinary": false },
+  { "input": "./Assets\\Materials\\Hair.mat", "expected": "Assets/Materials/Hair.mat", "isBinary": false },
+  { "input": "/Assets/Textures/Base.png", "expected": "Assets/Textures/Base.png", "isBinary": true },
+  { "input": "  ././Assets/Anim/Wave.anim  ", "expected": "Assets/Anim/Wave.anim", "isBinary": false },
+  { "input": "Assets\\Meshes\\Outfit.fbx", "expected": "Assets/Meshes/Outfit.fbx", "isBinary": true },
+  { "input": "Assets/Bundles/Avatar.unitypackage", "expected": "Assets/Bundles/Avatar.unitypackage", "isBinary": true }
+]

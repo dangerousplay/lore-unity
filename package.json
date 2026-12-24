@@ -1,0 +1,23 @@
+{
+  "name": "com.lore.unity",
+  "version": "0.2.0",
+  "displayName": "Lore VCS for Unity & VRChat",
+  "description": "Artist-friendly and AI-agent-ready Lore version control integration for Unity 2022.3 (VRChat) with native P/Invoke FFI, live-reload assist, pre-commit & revision diffs, and branch switching with VRChat avatar reload. Supports Windows and Linux.",
+  "unity": "2022.3",
+  "unityRelease": "22f1",
+  "author": {
+    "name": "Lore Unity Contributors"
+  },
+  "keywords": [
+    "vcs",
+    "version-control",
+    "lore",
+    "vrchat",
+    "avatar",
+    "mcp",
+    "diff"
+  ],
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "loreVcsVersion": "0.15.0",
+  "nugetBaseUrl": "https://api.nuget.org/v3-flatcontainer",
+  "rids": [
+    "win-x64",
+    "linux-x64"
+  ]
+}

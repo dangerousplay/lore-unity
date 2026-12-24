@@ -1,0 +1,57 @@
+---
+title: Commit Graph, Binary Previews & Avatar Time-Travel
+description: Visualize branch history, compare images and Unity binaries before/after, and preview your VRChat avatar on any commit.
+---
+
+## Commit Graph (`History → Graph`)
+
+The **History** tab opens on the interactive **Commit Graph** by default (with a **`Graph` | `List`** toggle in the toolbar).
+
+- **Colored branch lanes:** Parallel looks (`main`, `winter-look`, feature branches) render on distinct lanes with angled merge/fork connectors via `LoreCommitGraphLayout` + `LoreCommitGraphView`.
+- **Click to inspect:** Selecting any node loads the commit&apos;s metadata, summary counts (`+New  ~Edit  -Del`), searchable/filterable changed files, and inline diff preview.
+- **Asset shortcuts:** Jump straight to any file in Unity&apos;s Project window (`◎`) or open its full modification history (`H`).
+
+![Commit Graph and Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)
+
+## Before / After Image & Binary Preview
+
+When you select a binary asset (`.png`, `.jpg`, `.jpeg`, `.tga`, `.psd`, `.fbx`, `.prefab`, `.mat`, etc.) in **Changes** or **History**, `LoreDiffView` automatically switches to **`LoreBinaryPreviewView`**:
+
+- **Side-by-side cards:** **Before (Source Revision)** and **After (Working / Target)** with revision short hashes, file sizes, and pixel dimensions (`W × H px`).
+- **Size delta bar:** Shows exact byte change and percentage (e.g., `+14.2 KB (+8.4%)`).
+- **Smart decoding:** Fast timestamp-cached `Texture2D.LoadImage` for PNG/JPG plus Unity `AssetPreview.GetAssetPreview` / `GetMiniThumbnail` fallback for `.fbx`, `.prefab`, `.mat`, `.psd`, and `.tga`.
+- **Graceful offline fallback:** Clearly explains when historical binary bytes are unavailable offline without rendering raw garbage bytes.
+
+## Easy Avatar Preview at a Particular Commit
+
+Want to see how your VRChat avatar looked three checkpoints ago without risking your current work?
+
+1. Open **`History`** and click any commit on the **Commit Graph**.
+2. Click **`Preview Avatar at Commit`** in the Commit Inspector header card.
+3. **`com.lore.unity`** handles the entire workflow safely:
+   - Automatically **shelves your uncommitted WIP** under `UserSettings/LoreShelves/` if any local changes exist.
+   - Calls `EditorApplication.LockReloadAssemblies()` and switches directly to `branch @ revision` via native `lorelib` P/Invoke.
+   - Unlocks assembly reload, refreshes `AssetDatabase`, and persists the pending reload across Unity domain reload via `SessionState`.
+   - Reloads the pinned/active `VRCAvatarDescriptor` prefab instance right in your open scene.
+   - Displays exact **`Start` / `End` / `Elapsed`** timing in the progress bar.
+4. When you are done inspecting, switch back to your active branch and click **`Apply`** on your saved shelf to restore your WIP.
+
+## Programmatic / AI-Agent Equivalent (MCP)
+
+AI agents can trigger the exact same commit preview workflow over MCP:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "lore_branch_switch_and_reload",
+    "arguments": {
+      "branch": "winter-look",
+      "revision": "cad928cb01570d3ddf82c3c9dda8efda66ac485c9f7bd3809fe5f73f6234d1b1",
+      "localOnly": true
+    }
+  }
+}
+```

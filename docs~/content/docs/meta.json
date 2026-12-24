@@ -1,0 +1,11 @@
+{
+  "title": "Lore VCS for Unity",
+  "pages": [
+    "index",
+    "installation",
+    "artist-workflows",
+    "visual-history",
+    "mcp-and-agents",
+    "architecture"
+  ]
+}

@@ -1,0 +1,41 @@
+name: CI (Windows & Linux)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch native LoreVcs runtimes (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/fetch-native-runtimes.ps1
+
+      - name: Fetch native LoreVcs runtimes (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: chmod +x ./tools/fetch-native-runtimes.sh && ./tools/fetch-native-runtimes.sh
+
+      - name: Run unit, integration, MCP, and E2E tests
+        run: dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj --verbosity normal

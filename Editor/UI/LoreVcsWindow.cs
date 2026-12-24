@@ -1,0 +1,801 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEngine;
+
+namespace Lore.Unity.Editor
+{
+    /// <summary>
+    /// Artist-first Lore VCS Editor window with plain-language tabs (Changes, History, Branches, Settings/Agent),
+    /// pinned VRChat avatar card, safe branch switching with avatar reload, and diff previews.
+    /// </summary>
+    public sealed class LoreVcsWindow : EditorWindow
+    {
+        private enum Tab { Changes, History, AssetHistory, Branches, Settings }
+
+        private Tab _activeTab = Tab.Changes;
+        private LoreNativeClient? _client;
+        private BranchSwitchOrchestrator? _orchestrator;
+        private LoreShelfService? _shelfService;
+        private readonly LoreProgressTracker _progress = new LoreProgressTracker(15);
+        private readonly LoreCommitInspectorView _commitInspector = new LoreCommitInspectorView();
+        private bool _showActivityLog;
+        private bool _showCommitGraph = true;
+        private LoreCommitGraph _commitGraph = new LoreCommitGraph();
+
+        private LoreStatusResult? _status;
+        private IReadOnlyList<LoreRevisionInfo> _history = Array.Empty<LoreRevisionInfo>();
+        private IReadOnlyList<LoreAssetHistoryEntry> _assetHistory = Array.Empty<LoreAssetHistoryEntry>();
+        private IReadOnlyList<LoreBranchInfo> _branches = Array.Empty<LoreBranchInfo>();
+        private IReadOnlyList<LoreShelfManifest> _shelves = Array.Empty<LoreShelfManifest>();
+        private LoreRevisionInfo? _selectedRevision;
+        private LoreDiffResult? _selectedDiff;
+        private string _assetHistoryPath = string.Empty;
+        private string _shelfLabel = string.Empty;
+        private string _commitMessage = string.Empty;
+        private string _newBranchName = string.Empty;
+        private string _bannerMessage = string.Empty;
+        private LoreUncommittedPolicy _switchPolicy = LoreUncommittedPolicy.KeepInPlace;
+        private bool _isBusy;
+        private bool _showAdvancedSwitch;
+
+        private Vector2 _listScroll;
+        private Vector2 _diffScroll;
+        private Vector2 _historyScroll;
+
+        [MenuItem("Window/Lore VCS (VRChat)")]
+        public static void OpenWindow()
+        {
+            var win = GetWindow<LoreVcsWindow>("Lore VCS");
+            win.minSize = new Vector2(680, 460);
+        }
+
+        public static void OpenForAssetHistory(string relativePath)
+        {
+            var win = GetWindow<LoreVcsWindow>("Lore VCS");
+            win.minSize = new Vector2(680, 460);
+            win._assetHistoryPath = LorePathUtils.NormalizeRepoRelativePath(relativePath);
+            win._activeTab = Tab.AssetHistory;
+            win.RefreshAssetHistoryAsync(win._assetHistoryPath);
+        }
+
+        public static void OpenForAssetDiff(string relativePath)
+        {
+            var win = GetWindow<LoreVcsWindow>("Lore VCS");
+            win.minSize = new Vector2(680, 460);
+            win._activeTab = Tab.Changes;
+            win.LoadDiffAsync(LorePathUtils.NormalizeRepoRelativePath(relativePath), null, null);
+        }
+
+        public static void OpenToBranchesTab()
+        {
+            var win = GetWindow<LoreVcsWindow>("Lore VCS");
+            win.minSize = new Vector2(680, 460);
+            win._activeTab = Tab.Branches;
+            win.RefreshBranchesAsync();
+        }
+
+        private void OnEnable()
+        {
+            _client = new LoreNativeClient();
+            var projectRoot = System.IO.Directory.GetParent(Application.dataPath)?.FullName ?? Application.dataPath;
+            _shelfService = new LoreShelfService(System.IO.Path.Combine(projectRoot, "UserSettings", "LoreShelves"));
+            _shelves = _shelfService.ListShelves();
+            _orchestrator = new BranchSwitchOrchestrator(
+                _client,
+                AvatarReloadService.Instance,
+                AvatarReloadService.Instance.SavePendingReload,
+                AvatarReloadService.Instance.ClearPendingReload);
+
+            LiveReloadWatcher.OnDirtyBatchFlushed += OnBackgroundDirtyFlush;
+            RefreshStatusAsync(scan: false);
+            RefreshBranchesAsync();
+        }
+
+        private void OnDisable()
+        {
+            LiveReloadWatcher.OnDirtyBatchFlushed -= OnBackgroundDirtyFlush;
+            _client?.Dispose();
+            _client = null;
+        }
+
+        private void OnBackgroundDirtyFlush()
+        {
+            if (!_isBusy) RefreshStatusAsync(scan: false);
+        }
+
+        private void OnGUI()
+        {
+            DrawAvatarAndBranchHeader();
+            DrawProgressBar();
+
+            if (_client != null && !_client.IsNativeAvailable)
+            {
+                EditorGUILayout.HelpBox(_client.AvailabilityDiagnostic ?? "Lore native runtime not loaded.", MessageType.Error);
+            }
+
+            if (!string.IsNullOrEmpty(_bannerMessage))
+            {
+                EditorGUILayout.HelpBox(_bannerMessage, MessageType.Info);
+            }
+
+            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            if (GUILayout.Toggle(_activeTab == Tab.Changes, "Changes", EditorStyles.toolbarButton)) _activeTab = Tab.Changes;
+            if (GUILayout.Toggle(_activeTab == Tab.History, "History", EditorStyles.toolbarButton))
+            {
+                if (_activeTab != Tab.History) RefreshHistoryAsync();
+                _activeTab = Tab.History;
+            }
+            if (GUILayout.Toggle(_activeTab == Tab.AssetHistory, "Asset History", EditorStyles.toolbarButton))
+            {
+                _activeTab = Tab.AssetHistory;
+            }
+            if (GUILayout.Toggle(_activeTab == Tab.Branches, "Branches", EditorStyles.toolbarButton))
+            {
+                if (_activeTab != Tab.Branches) RefreshBranchesAsync();
+                _activeTab = Tab.Branches;
+            }
+            if (GUILayout.Toggle(_activeTab == Tab.Settings, "Settings / Agent", EditorStyles.toolbarButton)) _activeTab = Tab.Settings;
+
+            GUILayout.FlexibleSpace();
+            GUI.enabled = !_isBusy;
+            if (GUILayout.Button("Upload (Push)", EditorStyles.toolbarButton, GUILayout.Width(92))) PushAsync();
+            if (GUILayout.Button("Scan", EditorStyles.toolbarButton, GUILayout.Width(50))) RefreshStatusAsync(scan: true);
+            GUI.enabled = true;
+            EditorGUILayout.EndHorizontal();
+
+            switch (_activeTab)
+            {
+                case Tab.Changes:
+                    DrawChangesTab();
+                    break;
+                case Tab.History:
+                    DrawHistoryTab();
+                    break;
+                case Tab.AssetHistory:
+                    DrawAssetHistoryTab();
+                    break;
+                case Tab.Branches:
+                    DrawBranchesTab();
+                    break;
+                case Tab.Settings:
+                    DrawSettingsTab();
+                    break;
+            }
+        }
+
+        private void DrawProgressBar()
+        {
+            var current = _progress.Current;
+            if (current == null) return;
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            var barRect = GUILayoutUtility.GetRect(18, 20, GUILayout.ExpandWidth(true));
+            var barLabel = $"{current.OperationName}: {current.StatusText} ({(current.Progress01 * 100f):F0}%)";
+            EditorGUI.ProgressBar(barRect, current.Progress01, barLabel);
+
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Label($"Start: {current.StartTimeLocalFormatted}", EditorStyles.miniLabel, GUILayout.Width(110));
+            GUILayout.Label($"End: {current.EndTimeLocalFormatted}", EditorStyles.miniLabel, GUILayout.Width(120));
+            GUILayout.Label($"Elapsed: {current.ElapsedFormatted}", EditorStyles.miniLabel, GUILayout.Width(120));
+            GUILayout.FlexibleSpace();
+            _showActivityLog = EditorGUILayout.Foldout(_showActivityLog, $"Activity ({_progress.History.Count})", true);
+            EditorGUILayout.EndHorizontal();
+
+            if (_showActivityLog)
+            {
+                foreach (var entry in _progress.History)
+                {
+                    var badge = entry.Succeeded ? "OK" : "ERR";
+                    GUILayout.Label(
+                        $"[{badge}] {entry.StartTimeLocalFormatted}→{entry.EndTimeLocalFormatted} ({entry.ElapsedFormatted})  {entry.OperationName} — {entry.StatusText}",
+                        EditorStyles.miniLabel);
+                }
+            }
+            EditorGUILayout.EndVertical();
+        }
+
+        private void DrawAvatarAndBranchHeader()
+        {
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.BeginHorizontal();
+            var branchLabel = string.IsNullOrEmpty(_status?.Branch) ? "(no branch)" : _status!.Branch;
+            var revLabel = string.IsNullOrEmpty(_status?.Revision) ? "-" : _status!.Revision.Substring(0, Math.Min(8, _status!.Revision.Length));
+            GUILayout.Label($"Look / Branch: {branchLabel}  •  Rev: {revLabel}", EditorStyles.boldLabel);
+            if (_branches.Count > 1)
+            {
+                var names = _branches.Select(b => b.Name).ToArray();
+                var currentIdx = Math.Max(0, Array.FindIndex(names, n => n == branchLabel));
+                var picked = EditorGUILayout.Popup(currentIdx, names, GUILayout.Width(150));
+                if (picked != currentIdx && !_isBusy)
+                {
+                    SwitchBranchAsync(names[picked], reset: false);
+                }
+            }
+            GUILayout.FlexibleSpace();
+            var watchingLabel = LiveReloadWatcher.IsWatching ? "● Watching Assets" : "○ Live Assist Paused";
+            GUILayout.Label(watchingLabel, EditorStyles.miniLabel);
+            EditorGUILayout.EndHorizontal();
+
+            var avatars = AvatarReloadService.FindSceneAvatars();
+            var activeAvatar = AvatarReloadService.Instance.CaptureActiveAvatar();
+            EditorGUILayout.BeginHorizontal();
+            if (avatars.Count > 1)
+            {
+                var avatarNames = avatars.Select(a => $"{a.Name} ({(a.IsPrefabInstance ? "Prefab" : "Unpacked")})").ToArray();
+                var currentAvatarIdx = Math.Max(0, avatars.FindIndex(a => a.HierarchyPath == LoreEditorSettings.Current.pinnedAvatarHierarchyPath));
+                var pickedAvatarIdx = EditorGUILayout.Popup("Active VRChat Avatar", currentAvatarIdx, avatarNames);
+                if (pickedAvatarIdx != currentAvatarIdx)
+                {
+                    LoreEditorSettings.Current.pinnedAvatarHierarchyPath = avatars[pickedAvatarIdx].HierarchyPath;
+                    LoreEditorSettings.Save();
+                    activeAvatar = avatars[pickedAvatarIdx];
+                }
+            }
+            else
+            {
+                var avatarName = activeAvatar != null ? $"{activeAvatar.Name} ({(activeAvatar.IsPrefabInstance ? "Prefab" : "Unpacked")})" : "None detected";
+                GUILayout.Label($"Active VRChat Avatar: {avatarName}", EditorStyles.label);
+            }
+            if (GUILayout.Button("Reload Avatar Now", GUILayout.Width(140)))
+            {
+                var report = AvatarReloadService.Instance.ReloadAvatar(activeAvatar, branchLabel, _status?.Revision ?? string.Empty);
+                _bannerMessage = report.Summary;
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.EndVertical();
+        }
+
+        private void DrawChangesTab()
+        {
+            EditorGUILayout.BeginHorizontal();
+            // Left: changed files list + checkpoint box
+            EditorGUILayout.BeginVertical(GUILayout.Width(280));
+            _listScroll = EditorGUILayout.BeginScrollView(_listScroll);
+            var entries = _status?.Entries;
+            if (entries == null || entries.Count == 0)
+            {
+                EditorGUILayout.HelpBox("No unsaved changes. Everything matches your latest checkpoint.", MessageType.Info);
+            }
+            else
+            {
+                const int maxVisible = 200;
+                var visibleCount = Math.Min(entries.Count, maxVisible);
+                for (var i = 0; i < visibleCount; i++)
+                {
+                    var entry = entries[i];
+                    EditorGUILayout.BeginHorizontal();
+                    var badge = entry.ChangeKind switch
+                    {
+                        LoreFileChangeKind.Added => "[New]",
+                        LoreFileChangeKind.Deleted => "[Del]",
+                        LoreFileChangeKind.Conflicted => "[!]",
+                        _ => "[Edit]"
+                    };
+                    if (GUILayout.Button($"{badge} {entry.Path}", EditorStyles.miniButton))
+                    {
+                        LoadDiffAsync(entry.Path, null, null);
+                    }
+                    if (GUILayout.Button(entry.IsStaged ? "Unstage" : "Stage", EditorStyles.miniButton, GUILayout.Width(58)))
+                    {
+                        ToggleStageAsync(entry);
+                    }
+                    EditorGUILayout.EndHorizontal();
+                }
+
+                if (entries.Count > maxVisible)
+                {
+                    EditorGUILayout.HelpBox(
+                        $"Showing first {maxVisible} of {entries.Count} changes. Add Library/, Temp/, Logs/, and Obj/ to .loreignore.",
+                        MessageType.Warning);
+                }
+            }
+            EditorGUILayout.EndScrollView();
+
+            EditorGUILayout.Space(4);
+            GUILayout.Label("Save Point / Checkpoint Message:", EditorStyles.miniBoldLabel);
+            _commitMessage = EditorGUILayout.TextArea(_commitMessage, GUILayout.Height(48));
+            EditorGUILayout.BeginHorizontal();
+            GUI.enabled = !_isBusy && !string.IsNullOrWhiteSpace(_commitMessage);
+            if (GUILayout.Button("Save Checkpoint"))
+            {
+                CommitAsync(pushAfter: false);
+            }
+            if (GUILayout.Button("Save & Upload"))
+            {
+                CommitAsync(pushAfter: true);
+            }
+            GUI.enabled = true;
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(6);
+            GUILayout.Label("Uncommitted WIP Shelves:", EditorStyles.miniBoldLabel);
+            EditorGUILayout.BeginHorizontal();
+            _shelfLabel = EditorGUILayout.TextField(_shelfLabel);
+            if (GUILayout.Button("Shelve WIP", GUILayout.Width(80))) SaveShelf();
+            EditorGUILayout.EndHorizontal();
+            foreach (var shelf in _shelves)
+            {
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.Label($"{shelf.Label} ({shelf.Files.Count})", EditorStyles.miniLabel);
+                if (GUILayout.Button("Apply", EditorStyles.miniButton, GUILayout.Width(48))) ApplyShelf(shelf.Id);
+                if (GUILayout.Button("×", EditorStyles.miniButton, GUILayout.Width(22))) DeleteShelf(shelf.Id);
+                EditorGUILayout.EndHorizontal();
+            }
+            EditorGUILayout.EndVertical();
+
+            // Right: diff preview
+            EditorGUILayout.BeginVertical();
+            LoreDiffView.Draw(_selectedDiff, ref _diffScroll, LoreEditorSettings.Current.externalDiffToolPath);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawHistoryTab()
+        {
+            EditorGUILayout.BeginHorizontal();
+            // Left: commit graph or compact timeline list
+            EditorGUILayout.BeginVertical(GUILayout.Width(290));
+            EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
+            if (GUILayout.Toggle(_showCommitGraph, "Graph", EditorStyles.toolbarButton)) _showCommitGraph = true;
+            if (GUILayout.Toggle(!_showCommitGraph, "List", EditorStyles.toolbarButton)) _showCommitGraph = false;
+            GUILayout.FlexibleSpace();
+            EditorGUILayout.EndHorizontal();
+
+            if (_showCommitGraph)
+            {
+                LoreCommitGraphView.Draw(
+                    _commitGraph,
+                    _selectedRevision?.Signature,
+                    ref _historyScroll,
+                    rev => LoadRevisionInfoAsync(rev.Signature));
+            }
+            else
+            {
+                _historyScroll = EditorGUILayout.BeginScrollView(_historyScroll);
+                if (_history.Count == 0)
+                {
+                    EditorGUILayout.HelpBox("No checkpoints found on this branch yet.", MessageType.Info);
+                }
+                else
+                {
+                    foreach (var rev in _history)
+                    {
+                        var isSelected = _selectedRevision != null &&
+                                         string.Equals(_selectedRevision.Signature, rev.Signature, StringComparison.Ordinal);
+                        var prevBg = GUI.backgroundColor;
+                        if (isSelected)
+                        {
+                            GUI.backgroundColor = new Color(0.35f, 0.55f, 0.85f, 1f);
+                        }
+
+                        var title = string.IsNullOrEmpty(rev.Message) ? "(no message)" : rev.Message;
+                        if (GUILayout.Button($"{rev.ShortSignature}  {title}", EditorStyles.miniButton))
+                        {
+                            LoadRevisionInfoAsync(rev.Signature);
+                        }
+                        GUI.backgroundColor = prevBg;
+                    }
+                }
+                EditorGUILayout.EndScrollView();
+            }
+            EditorGUILayout.EndVertical();
+
+            // Right: full commit inspector (metadata, file filter/search, diff preview)
+            EditorGUILayout.BeginVertical();
+            _commitInspector.Draw(
+                _selectedRevision,
+                _selectedDiff,
+                ref _diffScroll,
+                LoreEditorSettings.Current.externalDiffToolPath,
+                LoadDiffAsync,
+                path =>
+                {
+                    _assetHistoryPath = path;
+                    _activeTab = Tab.AssetHistory;
+                    RefreshAssetHistoryAsync(path);
+                },
+                PreviewAvatarAtCommitAsync);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawAssetHistoryTab()
+        {
+            EditorGUILayout.BeginHorizontal();
+            _assetHistoryPath = EditorGUILayout.TextField("Asset Path", _assetHistoryPath);
+            if (GUILayout.Button("Load History", GUILayout.Width(100)))
+            {
+                RefreshAssetHistoryAsync(_assetHistoryPath);
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.BeginVertical(GUILayout.Width(300));
+            _historyScroll = EditorGUILayout.BeginScrollView(_historyScroll);
+            if (_assetHistory.Count == 0)
+            {
+                EditorGUILayout.HelpBox("Right-click any asset in Project → Lore VCS → Show Asset History, or enter a path above.", MessageType.Info);
+            }
+            else
+            {
+                foreach (var entry in _assetHistory)
+                {
+                    var label = $"{entry.ShortRevision}  [{entry.ChangeKind}]  {entry.SizeBytes} B";
+                    if (GUILayout.Button(label, EditorStyles.miniButton))
+                    {
+                        LoadDiffAsync(entry.Path, entry.ParentRevision, entry.Revision);
+                    }
+                }
+            }
+            EditorGUILayout.EndScrollView();
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.BeginVertical();
+            LoreDiffView.Draw(_selectedDiff, ref _diffScroll, LoreEditorSettings.Current.externalDiffToolPath);
+            EditorGUILayout.EndVertical();
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawBranchesTab()
+        {
+            _switchPolicy = (LoreUncommittedPolicy)EditorGUILayout.EnumPopup("Uncommitted Changes", _switchPolicy);
+            EditorGUILayout.BeginHorizontal();
+            _newBranchName = EditorGUILayout.TextField("New Look / Branch", _newBranchName);
+            GUI.enabled = !_isBusy && !string.IsNullOrWhiteSpace(_newBranchName);
+            if (GUILayout.Button("Create", GUILayout.Width(80)))
+            {
+                CreateBranchAsync(_newBranchName.Trim());
+            }
+            GUI.enabled = true;
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(6);
+            foreach (var branch in _branches)
+            {
+                EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+                GUILayout.Label(branch.IsCurrent ? $"● {branch.Name} (Active)" : branch.Name, EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
+                GUI.enabled = !_isBusy && !branch.IsCurrent;
+                if (GUILayout.Button("Switch & Reload Avatar", GUILayout.Width(170)))
+                {
+                    SwitchBranchAsync(branch.Name, reset: false);
+                }
+                GUI.enabled = true;
+                EditorGUILayout.EndHorizontal();
+            }
+
+            _showAdvancedSwitch = EditorGUILayout.Foldout(_showAdvancedSwitch, "Advanced Switch Options");
+            if (_showAdvancedSwitch)
+            {
+                EditorGUILayout.HelpBox("Reset discards local edits on switch. Only use when you intend to lose unsaved asset changes.", MessageType.Warning);
+            }
+        }
+
+        private void DrawSettingsTab()
+        {
+            var s = LoreEditorSettings.Current;
+            EditorGUI.BeginChangeCheck();
+            s.repositoryPathOverride = EditorGUILayout.TextField("Repo Path Override", s.repositoryPathOverride);
+            s.pinnedAvatarHierarchyPath = EditorGUILayout.TextField("Pinned Avatar Path", s.pinnedAvatarHierarchyPath);
+            s.autoLiveReloadAssist = EditorGUILayout.Toggle("Live Reload Assist", s.autoLiveReloadAssist);
+            s.reloadAvatarOnBranchSwitch = EditorGUILayout.Toggle("Reload Avatar on Switch", s.reloadAvatarOnBranchSwitch);
+            s.externalDiffToolPath = EditorGUILayout.TextField("External Diff Tool", s.externalDiffToolPath);
+            s.externalMergeToolPath = EditorGUILayout.TextField("External Merge Tool", s.externalMergeToolPath);
+            EditorGUILayout.Space(8);
+            GUILayout.Label("AI Agent / Local MCP Bridge", EditorStyles.boldLabel);
+            s.enableMcpBridge = EditorGUILayout.Toggle("Enable Loopback MCP", s.enableMcpBridge);
+            s.mcpPort = EditorGUILayout.IntField("MCP Port (127.0.0.1)", s.mcpPort);
+            s.mcpBearerToken = EditorGUILayout.PasswordField("Optional Bearer Token", s.mcpBearerToken);
+            if (EditorGUI.EndChangeCheck())
+            {
+                LoreEditorSettings.Save();
+            }
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.Label(LoreMcpBridge.IsRunning ? $"● Running: {LoreMcpBridge.EndpointUrl}" : "○ Stopped", EditorStyles.miniLabel);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(LoreMcpBridge.IsRunning ? "Stop MCP" : "Start MCP", GUILayout.Width(100)))
+            {
+                if (LoreMcpBridge.IsRunning) LoreMcpBridge.Stop();
+                else LoreMcpBridge.Start();
+            }
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.HelpBox($"MCP endpoint: {LoreMcpBridge.EndpointUrl}  (manifest: tools/mcp-tools.json)", MessageType.Info);
+        }
+
+        private async void RefreshStatusAsync(bool scan)
+        {
+            if (_client == null) return;
+            _isBusy = true;
+            _progress.Begin(scan ? "Scan Status" : "Refresh Status", scan ? "Scanning workspace..." : "Reading tracked status...");
+            try
+            {
+                var repo = LoreEditorSettings.ResolveRepositoryRoot();
+                _status = await _client.GetStatusAsync(repo, scan);
+                if (!_status.Success)
+                {
+                    _bannerMessage = _status.ErrorMessage ?? "Status failed.";
+                    _progress.Complete(false, _bannerMessage, _status.ErrorMessage);
+                }
+                else
+                {
+                    _progress.Complete(true, $"{_status.Entries.Count} changed file(s)");
+                }
+            }
+            finally
+            {
+                _isBusy = false;
+                Repaint();
+            }
+        }
+
+        private async void RefreshHistoryAsync()
+        {
+            if (_client == null) return;
+            _isBusy = true;
+            try
+            {
+                var repo = LoreEditorSettings.ResolveRepositoryRoot();
+                _history = await _client.GetHistoryAsync(repo, _status?.Branch, 50);
+                _commitGraph = LoreCommitGraphLayout.Build(_history);
+            }
+            finally
+            {
+                _isBusy = false;
+                Repaint();
+            }
+        }
+
+        private async void PreviewAvatarAtCommitAsync(LoreRevisionInfo revision)
+        {
+            if (_orchestrator == null || _status == null) return;
+            var branchName = string.IsNullOrEmpty(revision.Branch) ? _status.Branch : revision.Branch;
+            if (string.IsNullOrEmpty(branchName)) return;
+
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin($"Preview Avatar @ {revision.ShortSignature}", "Preparing workspace...");
+            try
+            {
+                if (_shelfService != null && _status.Entries.Count > 0)
+                {
+                    _progress.Report("Shelving uncommitted changes before preview...", 0.25f);
+                    _shelfService.SaveShelf(repo, $"Before previewing {revision.ShortSignature}", _status.Branch, _status.Revision, _status.Entries);
+                    _shelves = _shelfService.ListShelves();
+                }
+
+                _progress.Report($"Switching to {branchName} @ {revision.ShortSignature} and reloading avatar...", 0.6f);
+                var report = await _orchestrator.SwitchAndReloadAsync(
+                    repo,
+                    new LoreBranchSwitchOptions
+                    {
+                        Branch = branchName,
+                        Revision = revision.Signature,
+                        LocalOnly = true
+                    },
+                    reloadAvatar: true,
+                    saveUnsavedScenes: false);
+
+                _bannerMessage = report.Success
+                    ? $"Previewing avatar at {revision.ShortSignature}: {report.AvatarReload?.Summary}"
+                    : (report.ErrorMessage ?? "Could not preview avatar at commit.");
+                _progress.Complete(report.Success, _bannerMessage, report.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: false);
+            }
+        }
+
+        private async void RefreshBranchesAsync()
+        {
+            if (_client == null) return;
+            _isBusy = true;
+            try
+            {
+                var repo = LoreEditorSettings.ResolveRepositoryRoot();
+                _branches = await _client.ListBranchesAsync(repo);
+            }
+            finally
+            {
+                _isBusy = false;
+                Repaint();
+            }
+        }
+
+        private async void LoadDiffAsync(string path, string? srcRev, string? dstRev)
+        {
+            if (_client == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _selectedDiff = await _client.GetFileDiffAsync(repo, path, srcRev, dstRev);
+            Repaint();
+        }
+
+        private async void LoadRevisionInfoAsync(string revision)
+        {
+            if (_client == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _selectedRevision = await _client.GetRevisionInfoAsync(repo, revision, includeDelta: true);
+            Repaint();
+        }
+
+        private async void ToggleStageAsync(LoreStatusEntry entry)
+        {
+            if (_client == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            var res = entry.IsStaged
+                ? await _client.UnstageAsync(repo, new[] { entry.Path })
+                : await _client.StageAsync(repo, new[] { entry.Path });
+            _bannerMessage = res.Success ? res.Message : (res.ErrorMessage ?? "Operation failed.");
+            RefreshStatusAsync(scan: false);
+        }
+
+        private async void CommitAsync(bool pushAfter)
+        {
+            if (_client == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin(pushAfter ? "Save & Upload Checkpoint" : "Save Checkpoint", "Committing staged changes...");
+            try
+            {
+                var res = await _client.CommitAsync(repo, _commitMessage);
+                if (res.Success)
+                {
+                    _commitMessage = string.Empty;
+                    if (pushAfter)
+                    {
+                        _progress.Report("Uploading checkpoint to remote...", 0.65f);
+                        var pushRes = await _client.PushBranchAsync(repo, _status?.Branch);
+                        _bannerMessage = pushRes.Success ? $"Checkpoint saved & uploaded: {pushRes.Message}" : $"Checkpoint saved, push failed: {pushRes.ErrorMessage}";
+                        _progress.Complete(pushRes.Success, _bannerMessage, pushRes.ErrorMessage);
+                    }
+                    else
+                    {
+                        _bannerMessage = "Checkpoint saved!";
+                        _progress.Complete(true, _bannerMessage);
+                    }
+                }
+                else
+                {
+                    _bannerMessage = res.ErrorMessage ?? "Commit failed.";
+                    _progress.Complete(false, _bannerMessage, res.ErrorMessage);
+                }
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: false);
+            }
+        }
+
+        private async void PushAsync()
+        {
+            if (_client == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            _isBusy = true;
+            _progress.Begin("Upload Branch (Push)", $"Pushing '{_status?.Branch ?? "current"}'...");
+            try
+            {
+                var pushRes = await _client.PushBranchAsync(repo, _status?.Branch);
+                _bannerMessage = pushRes.Success ? pushRes.Message : (pushRes.ErrorMessage ?? "Push failed.");
+                _progress.Complete(pushRes.Success, _bannerMessage, pushRes.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                Repaint();
+            }
+        }
+
+        private async void RefreshAssetHistoryAsync(string path)
+        {
+            if (_client == null || string.IsNullOrWhiteSpace(path)) return;
+            _isBusy = true;
+            try
+            {
+                var repo = LoreEditorSettings.ResolveRepositoryRoot();
+                _assetHistory = await _client.GetFileHistoryAsync(repo, path, _status?.Branch, null, 50);
+            }
+            finally
+            {
+                _isBusy = false;
+                Repaint();
+            }
+        }
+
+        private void SaveShelf()
+        {
+            if (_shelfService == null || _status == null || _status.Entries.Count == 0)
+            {
+                _bannerMessage = "No uncommitted changes to shelve.";
+                return;
+            }
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            var manifest = _shelfService.SaveShelf(repo, _shelfLabel, _status.Branch, _status.Revision, _status.Entries);
+            _shelfLabel = string.Empty;
+            _shelves = _shelfService.ListShelves();
+            _bannerMessage = $"Shelved {manifest.Files.Count} file(s) as '{manifest.Label}'.";
+            Repaint();
+        }
+
+        private void ApplyShelf(string shelfId)
+        {
+            if (_shelfService == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            var res = _shelfService.ApplyShelf(repo, shelfId);
+            _bannerMessage = res.Success ? res.Message : (res.ErrorMessage ?? "Failed to apply shelf.");
+            AssetDatabase.Refresh();
+            RefreshStatusAsync(scan: true);
+        }
+
+        private void DeleteShelf(string shelfId)
+        {
+            if (_shelfService == null) return;
+            _shelfService.DeleteShelf(shelfId);
+            _shelves = _shelfService.ListShelves();
+            Repaint();
+        }
+
+        private async void CreateBranchAsync(string branchName)
+        {
+            if (_client == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            var res = await _client.CreateBranchAsync(repo, branchName);
+            _bannerMessage = res.Success ? res.Message : (res.ErrorMessage ?? "Branch create failed.");
+            if (res.Success) _newBranchName = string.Empty;
+            RefreshBranchesAsync();
+        }
+
+        private async void SwitchBranchAsync(string branchName, bool reset)
+        {
+            if (_orchestrator == null) return;
+            var repo = LoreEditorSettings.ResolveRepositoryRoot();
+            var saveScenes = false;
+            if (AvatarReloadService.Instance.HasUnsavedScenes())
+            {
+                var choice = EditorUtility.DisplayDialogComplex(
+                    "Unsaved Scene Changes",
+                    $"Save open scenes before switching to '{branchName}'?",
+                    "Save & Switch",
+                    "Cancel",
+                    "Discard & Switch");
+                if (choice == 1) return;
+                saveScenes = (choice == 0);
+            }
+
+            _isBusy = true;
+            _progress.Begin($"Switch Branch → {branchName}", "Preparing workspace...");
+            try
+            {
+                if (_switchPolicy == LoreUncommittedPolicy.ShelveAndSwitch && _shelfService != null && _status != null && _status.Entries.Count > 0)
+                {
+                    _progress.Report("Shelving uncommitted changes...", 0.25f);
+                    _shelfService.SaveShelf(repo, $"Before switching to {branchName}", _status.Branch, _status.Revision, _status.Entries);
+                    _shelves = _shelfService.ListShelves();
+                }
+
+                _progress.Report($"Switching to '{branchName}' and reloading avatar...", 0.55f);
+                var shouldReset = reset || _switchPolicy == LoreUncommittedPolicy.DiscardAndReset;
+                var report = await _orchestrator.SwitchAndReloadAsync(
+                    repo,
+                    new LoreBranchSwitchOptions { Branch = branchName, ResetLocalChanges = shouldReset },
+                    reloadAvatar: LoreEditorSettings.Current.reloadAvatarOnBranchSwitch,
+                    saveUnsavedScenes: saveScenes);
+                _bannerMessage = report.Success
+                    ? (report.AvatarReload?.Summary ?? $"Switched to '{branchName}'.")
+                    : (report.ErrorMessage ?? "Branch switch failed.");
+                _progress.Complete(report.Success, _bannerMessage, report.ErrorMessage);
+            }
+            finally
+            {
+                _isBusy = false;
+                RefreshStatusAsync(scan: false);
+                RefreshBranchesAsync();
+            }
+        }
+    }
+}

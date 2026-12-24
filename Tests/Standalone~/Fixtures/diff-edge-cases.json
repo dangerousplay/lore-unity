@@ -1,0 +1,42 @@
+[
+  {
+    "name": "crlf_single_hunk",
+    "path": "Assets/Mat/Hair.mat",
+    "rawDiff": "--- a/Assets/Mat/Hair.mat\r\n+++ b/Assets/Mat/Hair.mat\r\n@@ -1,3 +1,3 @@\r\n a\r\n-b\r\n+c\r\n d\r\n",
+    "expectBinary": false,
+    "expectTruncated": false,
+    "expectedHunks": 1
+  },
+  {
+    "name": "empty_diff",
+    "path": "Assets/Mat/Empty.mat",
+    "rawDiff": "",
+    "expectBinary": false,
+    "expectTruncated": false,
+    "expectedHunks": 0
+  },
+  {
+    "name": "binary_notice_text_ext",
+    "path": "Assets/Data/Custom.asset",
+    "rawDiff": "Binary files a/Assets/Data/Custom.asset and b/Assets/Data/Custom.asset differ\n",
+    "expectBinary": true,
+    "expectTruncated": false,
+    "expectedHunks": 0
+  },
+  {
+    "name": "null_byte_in_diff",
+    "path": "Assets/Data/Weird.mat",
+    "rawDiff": "@@ -1,1 +1,1 @@\n-ok\n+bad\u0000byte\n",
+    "expectBinary": true,
+    "expectTruncated": false,
+    "expectedHunks": 0
+  },
+  {
+    "name": "multi_hunk_no_newline",
+    "path": "Assets/Scripts/Toggle.cs",
+    "rawDiff": "@@ -1,2 +1,2 @@\n-old1\n+new1\n ctx\n@@ -20,2 +20,2 @@\n-old2\n+new2\n\\ No newline at end of file\n",
+    "expectBinary": false,
+    "expectTruncated": false,
+    "expectedHunks": 2
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "initialize_ok",
+    "requestJson": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}",
+    "expectError": false,
+    "expectedErrorCode": 0
+  },
+  {
+    "name": "tools_list_ok",
+    "requestJson": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+    "expectError": false,
+    "expectedErrorCode": 0
+  },
+  {
+    "name": "unknown_method",
+    "requestJson": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"does/not/exist\"}",
+    "expectError": true,
+    "expectedErrorCode": -32601
+  },
+  {
+    "name": "missing_params_tools_call",
+    "requestJson": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\"}",
+    "expectError": true,
+    "expectedErrorCode": -32602
+  },
+  {
+    "name": "invalid_request_missing_method",
+    "requestJson": "{\"jsonrpc\":\"2.0\",\"id\":5}",
+    "expectError": true,
+    "expectedErrorCode": -32600
+  },
+  {
+    "name": "parse_error_malformed_json",
+    "requestJson": "{not-valid-json",
+    "expectError": true,
+    "expectedErrorCode": -32700
+  }
+]

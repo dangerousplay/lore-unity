@@ -1,0 +1,28 @@
+# .NET / build artifacts
+**/bin/
+**/obj/
+tools/.cache/
+*.nupkg
+*.zip
+.vs/
+*.sln
+
+# Native binaries are fetched via tools/fetch-native-runtimes.{ps1,sh}
+Plugins/x86_64/*.dll
+Plugins/Linux/x86_64/*.so
+
+# Fumadocs build artifacts
+docs~/node_modules/
+docs~/.next/
+docs~/out/
+docs~/.source/
+docs~/next-env.d.ts
+
+# Unity generated
+Library/
+Temp/
+Logs/
+UserSettings/
+*.csproj
+!Tests/Standalone~/Lore.Unity.Tests.csproj
+!tools/Lore.Unity.McpServer~/Lore.Unity.McpServer.csproj

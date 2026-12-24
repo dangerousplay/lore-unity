@@ -1,0 +1,22 @@
+{
+  "name": "Lore VCS for Unity & VRChat",
+  "id": "com.lore.unity.vpm",
+  "author": "Lore Unity Contributors",
+  "url": "https://raw.githubusercontent.com/dangerousplay/lore-unity/main/vpm.json",
+  "packages": {
+    "com.lore.unity": {
+      "versions": {
+        "0.2.0": {
+          "name": "com.lore.unity",
+          "displayName": "Lore VCS for Unity & VRChat",
+          "version": "0.2.0",
+          "unity": "2022.3",
+          "description": "Artist-friendly and AI-agent/MCP-ready Lore version control integration for Unity 2022.3.22f1 (VRChat) with native P/Invoke FFI on Windows and Linux.",
+          "keywords": ["vcs", "lore", "vrchat", "avatar", "mcp", "diff"],
+          "url": "https://github.com/dangerousplay/lore-unity/releases/download/v0.2.0/com.lore.unity-0.2.0.zip",
+          "vpmDependencies": {}
+        }
+      }
+    }
+  }
+}

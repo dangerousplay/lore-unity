@@ -1,0 +1,39 @@
+---
+title: Artist Workflows
+description: Daily VRChat avatar workflows — diffs, WIP shelves, quick branch switching, commit/push, and asset history.
+---
+
+## Changes, Pre-Commit Diffs & Commit / Push
+
+Open the **Changes** tab to inspect modified, new, deleted, or conflicted assets before creating a checkpoint.
+
+- Click any file to preview its colorized unified diff (`+N  -M  (K hunk)`).
+- Binary assets (`.png`, `.fbx`, `.unitypackage`, etc.) show a clean summary card instead of raw bytes.
+- Use **Save Checkpoint** (commit), **Save & Upload** (commit + push), or the toolbar **Upload (Push)** button.
+
+![Changes tab inside Unity 2022.3.22f1](/screenshots/changes-tab.png)
+
+## Uncommitted WIP Shelves
+
+Need to test another branch without losing your in-progress shader or texture edits?
+
+- **Shelve WIP:** Saves modified/added/deleted file state outside `Assets/` under `UserSettings/LoreShelves/` so Unity never imports backups.
+- **Apply:** Restores the shelved files onto whichever branch you are currently viewing.
+- **Switch Policies:** Choose **KeepInPlace**, **ShelveAndSwitch**, **CommitFirst**, or guarded **DiscardAndReset**.
+
+## Quick Branch Switch + VRChat Avatar Reload
+
+Use the top-bar branch dropdown, the **Branches** tab, or **`Window → Lore VCS → Quick Switch Branch...`**:
+
+1. Snapshots the active/pinned `VRCAvatarDescriptor` object (detected via reflection — no hard VRCSDK dependency).
+2. Calls `EditorApplication.LockReloadAssemblies()` and runs `lore_branch_switch` on a worker thread.
+3. Unlocks assembly reload, refreshes `AssetDatabase`, persists pending reload across domain reload via `SessionState`, and reloads the avatar prefab instance.
+
+![Branches tab inside Unity 2022.3.22f1](/screenshots/branches-tab.png)
+
+## Commit Inspector & Asset Modification History
+
+- **History tab:** Select any checkpoint to inspect message, author, timestamp, copy its hash, search/filter files (`All` / `New` / `Edit` / `Del` / `Binary`), ping assets in Unity&apos;s Project window (`◎`), jump to full history (`H`), and preview the exact diff.
+- **Right-click context menu:** In Unity&apos;s Project window, right-click any asset → **`Lore VCS → Show Asset History`** or **`Preview Uncommitted Changes`**.
+
+![Commit Inspector inside Unity 2022.3.22f1](/screenshots/history-commit-inspector.png)

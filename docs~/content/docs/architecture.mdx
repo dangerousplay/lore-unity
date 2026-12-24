@@ -1,0 +1,23 @@
+---
+title: Architecture & Testing
+description: Auto-generated P/Invoke FFI bindings, thread safety, and verified test coverage across .NET and Unity 2022.3.22f1.
+---
+
+## Why Generated P/Invoke FFI?
+
+Epic Games&apos; `LoreVcs` NuGet SDK targets `net9.0` / `net10.0`, which cannot be loaded inside **Unity 2022.3.22f1** (`.NET Standard 2.1` / C# 9.0).
+
+`tools/generate-interop.py` parses `EpicGames/lore`&apos;s `cbindgen` header (`lore-capi/lore.h` v0.15.0) and generates:
+- `Runtime/Interop/LoreNative.Generated.cs` — **20 event tags**, **19 native C functions**, classic `[DllImport(..., CallingConvention.Cdecl)]` bindings.
+- `LoreLibraryLoader.cs` — cross-platform resolver and diagnostic errors for missing/incompatible `lorelib.dll` / `liblorelib.so`.
+- `LoreNativeClient.cs` — safe async wrapper pinning UTF-8 buffers & `GCHandle` callbacks and copying native event strings inside callbacks before returning.
+
+## Verification Matrix
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Standalone (.NET 8) | `dotnet test Tests/Standalone~/Lore.Unity.Tests.csproj` | **54 / 54 passed** |
+| Unity 2022.3.22f1 EditMode | `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode` | **6 / 6 passed** (`exit code 0`) |
+| Companion MCP Server | `dotnet build tools/Lore.Unity.McpServer~/Lore.Unity.McpServer.csproj` | **0 errors** |
+
+Standalone tests include JSON **DDT suites** (`Fixtures/*.json`), `LoreShelfService` edge cases, concurrency/exception recovery in `BranchSwitchOrchestrator`, `LoreProgressTracker` timing & bounds, and a **live loopback HTTP MCP exploratory test** backed by real `lorelib.dll` `0.15.0`.
